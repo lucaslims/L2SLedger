@@ -5335,6 +5335,63 @@ app.UseSerilogConfiguration();
 - **Status:** ✅ Aprovado
 - **Justificativa:** Planejamento elaborado seguindo rigorosamente todos os ADRs, Clean Architecture, DDD, e governança do projeto
 
+---
+
+## [2026-09-14] - Correção de falha no build do Frontend no GitHub Actions
+
+### Problema
+- Job do GitHub Actions falhava durante `npm run build` no frontend com:
+  - `TypeError: manualChunks is not a function`
+  - Aviso de configuração inválida: `manualChunks` com tipo `Object`.
+
+### Causa raiz
+- A configuração `build.rollupOptions.output.manualChunks` em `/frontend/vite.config.ts` usava formato de objeto.
+- Com a cadeia de build atual (Vite 8 + Rolldown), `manualChunks` precisa ser fornecido como função.
+
+### Correção aplicada
+- Atualizada a configuração em `/frontend/vite.config.ts` para `manualChunks(id)`.
+- Mantidos os agrupamentos funcionais existentes:
+  - `vendor` para dependências centrais (`react`, `react-dom`, `react-router-dom`).
+  - `public` para páginas públicas de autenticação.
+- Demais chunks continuam sendo definidos automaticamente.
+
+### Validação
+- Execução local em `/frontend`:
+  - `npm ci`
+  - `npm run build`
+- Resultado: build concluído com sucesso.
+
+---
+
+## [2026-09-14] - Correção de falha no job "Lint, Test & Build" (npm ci)
+
+### Problema
+- O job `Lint, Test & Build` falhava logo na etapa `npm ci` com `ERESOLVE`.
+- Erro apontava conflito de peer dependency entre:
+  - `vitest@5.0.0`
+  - `@vitest/coverage-v8@4.1.8` (peer `vitest@4.1.8`)
+
+### Causa raiz
+- As dependências do ecossistema Vitest estavam desalinhadas em major versions.
+- O npm bloqueava a instalação no CI por conflito de peer dependency.
+
+### Correção aplicada
+- Alinhadas as versões no frontend para a mesma linha estável:
+  - `vitest` → `^4.1.11`
+  - `@vitest/coverage-v8` → `^4.1.11`
+  - `@vitest/ui` → `^4.1.11`
+- `frontend/package-lock.json` regenerado para refletir a resolução correta.
+
+### Validação
+- Execução local em `/frontend`:
+  - `npm ci`
+  - `npm run lint`
+  - `npm run type-check`
+  - `npm run format:check`
+  - `npm run test:coverage`
+  - `npm run build`
+- Resultado: todas as etapas concluíram com sucesso.
+
 
 <!-- END CHANGELOG -->
 <!-- EOF -->
