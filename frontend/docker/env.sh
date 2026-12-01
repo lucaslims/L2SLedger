@@ -11,6 +11,10 @@ set -e
 ENV_FILE="/tmp/env-config.js"
 TMP_FILE="$(mktemp)"
 
+json_escape() {
+  printf '%s' "$1" | sed ':a;N;$!ba;s/\\/\\\\/g; s/"/\\"/g; s/\r/\\r/g; s/\n/\\n/g; s/\t/\\t/g'
+}
+
 # Explicit whitelist of allowed variables
 ALLOWED_VARS="
   VITE_API_BASE_URL
@@ -28,14 +32,14 @@ printf 'window.__ENV__ = {\n' > "$TMP_FILE"
 
 COUNT=0
 for VAR in $ALLOWED_VARS; do
-  # Get the value from the environment
-  VALUE=$(eval echo "\$$VAR")
+  # Read only the explicitly allowed variable without eval expansion
+  VALUE=$(printenv "$VAR" 2>/dev/null || true)
   
   # Only export if the variable is set and non-empty
   if [ -n "$VALUE" ]; then
-    # Escape backslashes and single quotes for JavaScript
-    ESCAPED_VALUE=$(printf '%s' "$VALUE" | sed "s/\\\\/\\\\\\\\/g; s/'/\\\\'/g")
-    printf "  %s: '%s',\n" "$VAR" "$ESCAPED_VALUE" >> "$TMP_FILE"
+    # Serialize as JSON-safe strings to avoid breaking env-config.js
+    ESCAPED_VALUE=$(json_escape "$VALUE")
+    printf '  "%s": "%s",\n' "$VAR" "$ESCAPED_VALUE" >> "$TMP_FILE"
     COUNT=$((COUNT + 1))
   fi
 done

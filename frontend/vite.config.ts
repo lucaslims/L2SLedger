@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+const devHost = process.env.FRONTEND_DEV_HOST || '127.0.0.1';
+const previewHost = process.env.FRONTEND_PREVIEW_HOST || '127.0.0.1';
+const shouldGenerateSourceMaps = process.env.GENERATE_SOURCEMAP === 'true';
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -87,14 +91,14 @@ export default defineConfig({
         },
       },
     },
-    sourcemap: true,
+    sourcemap: shouldGenerateSourceMaps,
     minify: 'esbuild',
     target: 'es2020',
   },
   server: {
     port: 3000,
     strictPort: true,
-    host: true,
+    host: devHost,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
@@ -106,6 +110,6 @@ export default defineConfig({
   preview: {
     port: 5173,
     strictPort: true,
-    host: true,
+    host: previewHost,
   },
 });
