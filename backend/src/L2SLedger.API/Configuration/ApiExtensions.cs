@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using L2SLedger.API.Middleware;
 
 namespace L2SLedger.API.Configuration;
@@ -110,6 +111,7 @@ public static class ApiExtensions
         // Usar autenticação nativa do ASP.NET Core (ADR-002, ADR-004)
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
 
         app.MapControllers();
 

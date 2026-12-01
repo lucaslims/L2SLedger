@@ -9,6 +9,7 @@ using L2SLedger.Domain.Exceptions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using AppAuthService = L2SLedger.Application.Interfaces.IAuthenticationService;
 
@@ -43,6 +44,7 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -149,6 +151,7 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Refresh(
@@ -223,7 +226,7 @@ public class AuthController : ControllerBase
     /// Login direto no Firebase com email e senha (apenas para testes).
     /// </summary>
     /// <remarks>
-    /// ⚠️ ATENÇÃO: Este endpoint está disponível apenas em ambientes de desenvolvimento/demo.
+    /// ⚠️ ATENÇÃO: Este endpoint está disponível apenas em Development.
     /// Use-o para obter um idToken válido sem precisar do frontend.
     /// 
     /// Exemplo de uso:
@@ -235,26 +238,35 @@ public class AuthController : ControllerBase
     /// </remarks>
     [HttpPost("firebase/login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(FirebaseLoginResponse), StatusCodes.Status200OK)]
+    [EnableRateLimiting("auth")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(typeof(FirebaseLoginPublicResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<FirebaseLoginResponse>> FirebaseLogin(
+    public async Task<ActionResult<FirebaseLoginPublicResponse>> FirebaseLogin(
         [FromBody] FirebaseLoginRequest request,
         [FromServices] FirebaseLoginUseCase useCase,
         [FromServices] IWebHostEnvironment env,
         CancellationToken cancellationToken)
     {
-        // Validar ambiente (apenas DEV/DEMO)
-        if (env.IsProduction())
+        // Validar ambiente (somente Development)
+        if (!env.IsDevelopment())
         {
-            return NotFound(); // Esconder endpoint em produção
+            return NotFound();
         }
 
         try
         {
             var result = await useCase.ExecuteAsync(request, cancellationToken);
-            return Ok(result);
+            return Ok(new FirebaseLoginPublicResponse
+            {
+                IdToken = result.IdToken,
+                ExpiresIn = result.ExpiresIn,
+                LocalId = result.LocalId,
+                Email = result.Email,
+                Registered = result.Registered
+            });
         }
         catch (FluentValidation.ValidationException ex)
         {

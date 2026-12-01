@@ -24,6 +24,9 @@ public class AuthControllerFirebaseLoginTests
     private readonly Mock<AppAuth> _authServiceMock;
     private readonly Mock<ILogger<AuthController>> _loggerMock;
     private readonly Mock<IWebHostEnvironment> _envMock;
+    private readonly Mock<IFirebaseAuthenticationService> _firebaseAuthenticationServiceMock;
+    private readonly Mock<FluentValidation.IValidator<FirebaseLoginRequest>> _firebaseLoginValidatorMock;
+    private readonly Mock<ILogger<L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase>> _firebaseLoginUseCaseLoggerMock;
     private readonly AuthController _controller;
 
     public AuthControllerFirebaseLoginTests()
@@ -31,6 +34,9 @@ public class AuthControllerFirebaseLoginTests
         _authServiceMock = new Mock<AppAuth>();
         _loggerMock = new Mock<ILogger<AuthController>>();
         _envMock = new Mock<IWebHostEnvironment>();
+        _firebaseAuthenticationServiceMock = new Mock<IFirebaseAuthenticationService>();
+        _firebaseLoginValidatorMock = new Mock<FluentValidation.IValidator<FirebaseLoginRequest>>();
+        _firebaseLoginUseCaseLoggerMock = new Mock<ILogger<L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase>>();
 
         _controller = new AuthController(_authServiceMock.Object, _loggerMock.Object)
         {
@@ -46,17 +52,14 @@ public class AuthControllerFirebaseLoginTests
     {
         // Arrange
         var request = new FirebaseLoginRequest("teste@exemplo.com", "senha123");
-        var mockUseCase = new Mock<L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase>(
-            Mock.Of<IFirebaseAuthenticationService>(),
-            Mock.Of<FluentValidation.IValidator<FirebaseLoginRequest>>(),
-            Mock.Of<ILogger<L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase>>());
+        var useCase = CreateFirebaseLoginUseCase();
 
         _envMock.Setup(e => e.EnvironmentName).Returns("Production");
 
         // Act
         var result = await _controller.FirebaseLogin(
             request,
-            mockUseCase.Object,
+            useCase,
             _envMock.Object,
             CancellationToken.None);
 
@@ -65,19 +68,52 @@ public class AuthControllerFirebaseLoginTests
     }
 
     [Fact]
-    public void FirebaseLogin_InDevelopment_EndpointIsAccessible()
+    public async Task FirebaseLogin_InDevelopment_ReturnsPublicResponseWithoutRefreshToken()
     {
         // Arrange
         _envMock.Setup(e => e.EnvironmentName).Returns("Development");
 
-        // Assert - Verificar que o endpoint existe no controller
-        var method = typeof(AuthController).GetMethod("FirebaseLogin");
-        Assert.NotNull(method);
-        Assert.Equal("FirebaseLogin", method.Name);
+        var request = new FirebaseLoginRequest("teste@exemplo.com", "senha123");
+        var expectedResponse = new FirebaseLoginResponse(
+            "idToken123",
+            "refreshToken123",
+            3600,
+            "localId123",
+            "teste@exemplo.com",
+            true);
+
+        _firebaseLoginValidatorMock
+            .Setup(v => v.ValidateAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FluentValidation.Results.ValidationResult());
+
+        _firebaseAuthenticationServiceMock
+            .Setup(s => s.SignInWithEmailPasswordAsync(
+                request.Email,
+                request.Password,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expectedResponse);
+
+        var useCase = CreateFirebaseLoginUseCase();
+
+        // Act
+        var result = await _controller.FirebaseLogin(
+            request,
+            useCase,
+            _envMock.Object,
+            CancellationToken.None);
+
+        // Assert
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var body = Assert.IsType<FirebaseLoginPublicResponse>(ok.Value);
+        Assert.Equal(expectedResponse.IdToken, body.IdToken);
+        Assert.Equal(expectedResponse.LocalId, body.LocalId);
+        Assert.Equal(expectedResponse.Email, body.Email);
+        Assert.Equal(expectedResponse.Registered, body.Registered);
+        Assert.False(body.GetType().GetProperties().Any(property => property.Name == "RefreshToken"));
     }
 
     [Fact]
-    public void FirebaseLogin_HasCorrectAttributes()
+    public void FirebaseLogin_HasRateLimitingAndApiExplorerAttributes()
     {
         // Arrange & Act
         var method = typeof(AuthController).GetMethod("FirebaseLogin");
@@ -87,6 +123,26 @@ public class AuthControllerFirebaseLoginTests
         Assert.NotNull(method);
         Assert.Contains(attributes, attr => attr.GetType().Name == "HttpPostAttribute");
         Assert.Contains(attributes, attr => attr.GetType().Name == "AllowAnonymousAttribute");
+        Assert.Contains(attributes, attr => attr.GetType().Name == "EnableRateLimitingAttribute");
+        Assert.Contains(attributes, attr => attr.GetType().Name == "ApiExplorerSettingsAttribute");
+    }
+
+    [Fact]
+    public void AuthEndpoints_HaveRateLimitingAttributes()
+    {
+        var loginAttributes = typeof(AuthController).GetMethod("Login")?.GetCustomAttributes(false) ?? [];
+        var refreshAttributes = typeof(AuthController).GetMethod("Refresh")?.GetCustomAttributes(false) ?? [];
+
+        Assert.Contains(loginAttributes, attr => attr.GetType().Name == "EnableRateLimitingAttribute");
+        Assert.Contains(refreshAttributes, attr => attr.GetType().Name == "EnableRateLimitingAttribute");
+    }
+
+    private L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase CreateFirebaseLoginUseCase()
+    {
+        return new L2SLedger.Application.UseCases.Auth.FirebaseLoginUseCase(
+            _firebaseAuthenticationServiceMock.Object,
+            _firebaseLoginValidatorMock.Object,
+            _firebaseLoginUseCaseLoggerMock.Object);
     }
 }
 
