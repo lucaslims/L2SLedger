@@ -1,10 +1,13 @@
 using AutoMapper;
 using FluentAssertions;
+using FluentValidation;
 using L2SLedger.Application.DTOs.Periods;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Application.UseCases.Periods;
+using L2SLedger.Application.Validators.Periods;
 using L2SLedger.Domain.Entities;
 using Moq;
+using FluentValidationException = FluentValidation.ValidationException;
 
 namespace L2SLedger.Application.Tests.UseCases.Periods;
 
@@ -21,7 +24,61 @@ public class GetFinancialPeriodsUseCaseTests
 
         _useCase = new GetFinancialPeriodsUseCase(
             _mockRepository.Object,
+            new GetPeriodsRequestValidator(),
             _mockMapper.Object);
+    }
+
+    [Theory]
+    [InlineData(0, 12)]
+    [InlineData(-1, 12)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public async Task ExecuteAsync_WithPageOrPageSizeOutOfRange_ThrowsValidationExceptionWithoutQuerying(
+        int page,
+        int pageSize)
+    {
+        // Arrange
+        var request = new GetPeriodsRequest(Page: page, PageSize: pageSize);
+
+        // Act
+        var act = () => _useCase.ExecuteAsync(request);
+
+        // Assert
+        await act.Should().ThrowAsync<FluentValidationException>();
+        _mockRepository.Verify(
+            r => r.GetAllAsync(
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<PeriodStatus?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 100)]
+    [InlineData(3, 50)]
+    public async Task ExecuteAsync_WithPageAndPageSizeWithinRange_Succeeds(int page, int pageSize)
+    {
+        // Arrange
+        var request = new GetPeriodsRequest(Page: page, PageSize: pageSize);
+
+        _mockRepository
+            .Setup(r => r.GetAllAsync(null, null, null, page, pageSize, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((new List<FinancialPeriod>(), 0));
+
+        _mockMapper
+            .Setup(m => m.Map<IEnumerable<FinancialPeriodDto>>(It.IsAny<IEnumerable<FinancialPeriod>>()))
+            .Returns(new List<FinancialPeriodDto>());
+
+        // Act
+        var result = await _useCase.ExecuteAsync(request);
+
+        // Assert
+        result.Page.Should().Be(page);
+        result.PageSize.Should().Be(pageSize);
     }
 
     private static FinancialPeriodDto CreateDto(FinancialPeriod p, string status = "Open") => new()

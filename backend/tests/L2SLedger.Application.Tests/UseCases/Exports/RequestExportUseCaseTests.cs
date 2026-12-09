@@ -25,7 +25,8 @@ public class RequestExportUseCaseTests
         _useCase = new RequestExportUseCase(
             _mockRepository.Object,
             _mockCurrentUserService.Object,
-            _mockLogger.Object);
+            _mockLogger.Object,
+            maxActivePerUser: 3);
     }
 
     [Fact]

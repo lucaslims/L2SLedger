@@ -15,6 +15,7 @@ public class AuthenticationServiceTests
 {
     private readonly Mock<IFirebaseAuthService> _firebaseAuthServiceMock;
     private readonly Mock<IUserRepository> _userRepositoryMock;
+    private readonly Mock<IAuditService> _auditServiceMock;
     private readonly IMapper _mapper;
     private readonly Mock<ILogger<AuthenticationService>> _loggerMock;
     private readonly AuthenticationService _sut;
@@ -23,6 +24,7 @@ public class AuthenticationServiceTests
     {
         _firebaseAuthServiceMock = new Mock<IFirebaseAuthService>();
         _userRepositoryMock = new Mock<IUserRepository>();
+        _auditServiceMock = new Mock<IAuditService>();
         _loggerMock = new Mock<ILogger<AuthenticationService>>();
 
         // Configurar AutoMapper
@@ -36,6 +38,7 @@ public class AuthenticationServiceTests
             _firebaseAuthServiceMock.Object,
             _userRepositoryMock.Object,
             _mapper,
+            _auditServiceMock.Object,
             _loggerMock.Object);
     }
 

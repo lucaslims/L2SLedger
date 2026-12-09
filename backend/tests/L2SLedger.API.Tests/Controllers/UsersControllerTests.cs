@@ -4,6 +4,7 @@ using L2SLedger.API.Controllers;
 using L2SLedger.Application.DTOs.Users;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Application.UseCases.Users;
+using L2SLedger.Application.Validators.Users;
 using L2SLedger.Domain.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,7 @@ public class UsersControllerTests
 
         var getUsersUseCase = new GetUsersUseCase(
             _userRepositoryMock.Object,
+            new GetUsersRequestValidator(),
             _mapperMock.Object);
 
         var getUserByIdUseCase = new GetUserByIdUseCase(

@@ -41,7 +41,7 @@ public class CorrelationIdMiddlewareTests
         nextCalled.Should().BeTrue();
         context.Response.Headers.Should().ContainKey(CorrelationIdHeader);
         context.Response.Headers[CorrelationIdHeader].ToString().Should().NotBeNullOrWhiteSpace();
-        context.Response.Headers[CorrelationIdHeader].ToString().Should().HaveLength(16);
+        context.Response.Headers[CorrelationIdHeader].ToString().Should().HaveLength(32);
     }
 
     [Fact]
@@ -97,6 +97,6 @@ public class CorrelationIdMiddlewareTests
         // Assert
         nextCalled.Should().BeTrue();
         context.Response.Headers[CorrelationIdHeader].ToString().Should().NotBeNullOrWhiteSpace();
-        context.Response.Headers[CorrelationIdHeader].ToString().Should().HaveLength(16);
+        context.Response.Headers[CorrelationIdHeader].ToString().Should().HaveLength(32);
     }
 }
