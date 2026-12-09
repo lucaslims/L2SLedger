@@ -1,5 +1,25 @@
 {
   "mcpServers": {    
+		"microsoft/playwright-mcp": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"@playwright/mcp@latest"
+			],
+			"gallery": "https://api.mcp.github.com",
+			"version": "0.0.1-seed"
+		},
+		"io.github.ChromeDevTools/chrome-devtools-mcp": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"--registry",
+				"https://registry.npmjs.org",
+				"chrome-devtools-mcp@0.17.0"
+			],
+			"gallery": "https://api.mcp.github.com",
+			"version": "0.17.0"
+		},
     "l2s-filesystem": {
       "command": "npx",
       "args": [
