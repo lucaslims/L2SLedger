@@ -36,13 +36,11 @@ const transactionSchema = z
   .object({
     description: z.string().min(1, 'Descrição é obrigatória').max(200, 'Máximo 200 caracteres'),
     amount: z
-      .number({ invalid_type_error: 'Informe um valor válido' })
+      .number({ error: 'Informe um valor válido' })
       .positive('Valor deve ser maior que zero'),
-    type: z.enum(['Income', 'Expense'], {
-      required_error: 'Selecione o tipo',
-    }),
+    type: z.enum(['Income', 'Expense'], { error: 'Selecione o tipo' }),
     categoryId: z.string().min(1, 'Selecione uma categoria'),
-    date: z.date({ required_error: 'Selecione uma data' }),
+    date: z.date({ error: 'Selecione uma data' }),
     notes: z.string().max(1000, 'Máximo 1000 caracteres').optional(),
     isRecurring: z.boolean(),
     recurringDay: z.number().int().min(1).max(31).optional().nullable(),

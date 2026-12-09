@@ -106,6 +106,16 @@ export default [
     },
   },
 
+  // Node.js build scripts
+  {
+    files: ['scripts/verify-bundle-env.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+
   // Prettier — must be last to disable conflicting formatting rules
   prettier,
 ];

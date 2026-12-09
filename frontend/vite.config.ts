@@ -8,7 +8,10 @@ const previewHost = process.env.FRONTEND_PREVIEW_HOST || '127.0.0.1';
 const shouldGenerateSourceMaps = process.env.GENERATE_SOURCEMAP === 'true';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Em produção nenhuma variável VITE_* entra em import.meta.env: a configuração chega
+  // ao navegador só pelo Runtime_Env (window.__ENV__, gerado por docker/env.sh).
+  envPrefix: mode === 'production' ? 'L2S_NO_CLIENT_ENV_' : 'VITE_',
   plugins: [
     react(),
     VitePWA({
@@ -121,4 +124,4 @@ export default defineConfig({
     strictPort: true,
     host: previewHost,
   },
-});
+}));

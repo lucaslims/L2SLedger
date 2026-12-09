@@ -147,4 +147,45 @@ describe('LoginForm', () => {
     expect(passwordInput).toBeDisabled();
     expect(submitButton).toBeDisabled();
   });
+
+  it('deve exibir as mensagens de validação com campos vazios', async () => {
+    const mockMutate = vi.fn();
+    vi.mocked(useLoginHook.useLogin).mockReturnValue({
+      mutate: mockMutate,
+      isPending: false,
+      error: null,
+    } as any);
+
+    const user = userEvent.setup();
+    render(<LoginForm />, { wrapper: createWrapper() });
+
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(await screen.findByText('Email inválido', { selector: 'p' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Senha deve ter no mínimo 6 caracteres', { selector: 'p' })
+    ).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('deve exibir "Email inválido" para e-mail sem domínio completo', async () => {
+    // O type="email" do input bloqueia valores como "invalid-email" antes do Zod,
+    // então o caso usa um e-mail que passa na checagem do navegador e falha no Zod.
+    const mockMutate = vi.fn();
+    vi.mocked(useLoginHook.useLogin).mockReturnValue({
+      mutate: mockMutate,
+      isPending: false,
+      error: null,
+    } as any);
+
+    const user = userEvent.setup();
+    render(<LoginForm />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByLabelText(/email/i), 'usuario@dominio');
+    await user.type(screen.getByLabelText(/senha/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(await screen.findByText('Email inválido', { selector: 'p' })).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
 });

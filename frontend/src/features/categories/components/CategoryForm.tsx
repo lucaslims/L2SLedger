@@ -27,9 +27,7 @@ const categorySchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(100, 'Nome deve ter no máximo 100 caracteres'),
   description: z.string().optional(),
   parentCategoryId: z.string().optional(),
-  type: z.enum(['Income', 'Expense'], {
-    required_error: 'Selecione o tipo',
-  }),
+  type: z.enum(['Income', 'Expense'], { error: 'Selecione o tipo' }),
 });
 
 type CategoryFormData = z.infer<typeof categorySchema>;

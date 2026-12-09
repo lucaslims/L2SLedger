@@ -3,8 +3,8 @@
 # with WHITELISTED VITE_* environment variables from the container.
 # Uses explicit whitelist for security (prevents accidental exposure).
 #
-# Security: Only variables in ALLOWED_VARS are exported to window.__ENV__
-# VITE_ENABLE_DEVTOOLS is explicitly excluded from production builds.
+# Security: Only variables in ALLOWED_VARS are exported to window.__ENV__.
+# Any other variable in the container environment (including DB_PASSWORD) is not written.
 
 set -e
 
@@ -50,7 +50,7 @@ printf '};\n' >> "$TMP_FILE"
 mv "$TMP_FILE" "$ENV_FILE"
 
 echo "[env.sh] env-config.js generated with ${COUNT} whitelisted variable(s)"
-echo "[env.sh] Security: VITE_ENABLE_DEVTOOLS and other non-whitelisted vars excluded"
+echo "[env.sh] Security: non-whitelisted vars excluded"
 
 # Execute the CMD (serve)
 exec "$@"
