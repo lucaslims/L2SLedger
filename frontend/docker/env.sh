@@ -12,7 +12,10 @@ ENV_FILE="/tmp/env-config.js"
 TMP_FILE="$(mktemp)"
 
 json_escape() {
-  printf '%s' "$1" | sed ':a;N;$!ba;s/\\/\\\\/g; s/"/\\"/g; s/\r/\\r/g; s/\n/\\n/g; s/\t/\\t/g'
+  # JSON.stringify escapes quotes, backslashes and control characters, including values on
+  # a single line (the previous sed pipeline did not). Node is kept in the runtime image
+  # because only npm is removed there.
+  node -e 'process.stdout.write(JSON.stringify(process.argv[1]).slice(1, -1))' -- "$1"
 }
 
 # Explicit whitelist of allowed variables
