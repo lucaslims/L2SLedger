@@ -8,6 +8,36 @@ O formato deve seguir o padrão [Keep a Changelog](https://keepachangelog.com/en
 <!-- BEGIN CHANGELOG -->
 ## [Unreleased]
 
+## [2026-12-09] - Correções do review da PR #62 e exclusão do bundle check da cobertura
+### Contexto
+O review automatizado da PR #62 e o gate de cobertura do frontend apontaram problemas que foram corrigidos nesta entrega.
+### Mudanças
+#### Alterados
+- `backend/src/L2SLedger.API/Configuration/CorsOriginsProvider.cs`: valor escalar de `Cors:AllowedOrigins` (ex.: `Cors__AllowedOrigins` no `docker-compose.prod.yml`) passa a sobrescrever a lista indexada herdada do `appsettings.json`. Antes, a origem de produção era ignorada e as escritas recebiam 403.
+- `backend/src/L2SLedger.Application/Interfaces/IExportRepository.cs` e `backend/src/L2SLedger.Infrastructure/Repositories/ExportRepository.cs`: `CountActiveByUserAsync` foi substituído por `TryAddIfBelowActiveLimitAsync`. A contagem e a inserção ocorrem na mesma transação, com `pg_advisory_xact_lock` por usuário. Antes, duas requisições simultâneas podiam ultrapassar o limite de exportações ativas.
+- `backend/src/L2SLedger.Application/UseCases/Exports/RequestExportUseCase.cs`: usa o novo método e lança `ExportLimitExceededException` quando a admissão é recusada.
+- `backend/src/L2SLedger.API/Configuration/RateLimitingExtensions.cs` e `backend/src/L2SLedger.API/Program.cs`: rejeições do rate limiter passam a responder 429 com o contrato `ErrorResponse` e o código `SYS_RATE_LIMIT_EXCEEDED`, em vez de corpo vazio.
+- `backend/src/L2SLedger.Domain/Constants/ErrorCodes.cs`: nova constante `SYS_RATE_LIMIT_EXCEEDED`. Registrada também em `docs/adr/adr-021-a.md`.
+- `frontend/docker/env.sh`: escape de valores com `JSON.stringify` via `node`. A expressão `sed` anterior não escapava valores de uma linha, o que quebrava `env-config.js` quando o valor tinha aspas ou barra invertida.
+- `frontend/src/shared/lib/api/errors.ts`: mensagem para `SYS_RATE_LIMIT_EXCEEDED`.
+- `frontend/vitest.config.ts`: `scripts/verify-bundle-env.mjs` excluído da cobertura. O script é executado pelo CI e pelo build da imagem, e não pela aplicação.
+
+#### Documentado (quebra de contrato aceita)
+- `GET /api/v1/exports` e demais respostas de `ExportDto`: o campo `FilePath` foi removido. A remoção é uma quebra de contrato pelo ADR-022-a, mas a decisão foi manter a v1 porque ainda não há consumidores reais do endpoint. O campo expunha caminho interno de arquivo.
+
+#### Testes
+- `backend/tests/L2SLedger.API.Tests/Configuration/CorsOriginsProviderTests.cs` (novo): precedência escalar sobre indexado, separação por vírgula e valor padrão.
+- `backend/tests/L2SLedger.API.Tests/RateLimiting/ExportsRateLimitingTests.cs`: teste do envelope de erro na rejeição 429.
+- `backend/tests/L2SLedger.Application.Tests/UseCases/Exports/RequestExportUseCaseTests.cs` e `RequestExportLimitTests.cs`: ajustados ao novo método de admissão. A asserção de `ParametersJson` passou a verificar a serialização real (`"TransactionType":1`), porque antes validava um JSON fixo do mock.
+
+### Validação
+- Backend: Application.Tests 240/240, API.Tests 166 aprovados e 8 ignorados (já ignorados antes), Infrastructure.Tests 49/49.
+- Frontend: lint, format e type-check sem erros; `vitest --coverage` com 222 testes aprovados e branches em 80,24% (195/243), acima do limite de 75%.
+- `env.sh`: round trip testado no Git Bash com aspas, barra invertida, quebra de linha e variável fora da whitelist, que não aparece no `env-config.js`.
+
+### Pendências
+- O lock de admissão não tem teste de concorrência com PostgreSQL real. O Docker não estava disponível nesta sessão. Esse teste deve ser criado antes de considerar a correção comprovada.
+
 ## [2026-04-13] - Correção de testes de logs de períodos (backend)
 
 ### Contexto

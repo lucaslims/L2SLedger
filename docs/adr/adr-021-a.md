@@ -109,6 +109,7 @@ A fonte de verdade é o arquivo `L2SLedger.Domain/Constants/ErrorCodes.cs`.
 | `SYS_INTERNAL_ERROR` | 500 | Erro interno não tratado |
 | `SYS_UNAVAILABLE` | 503 | Sistema temporariamente indisponível |
 | `SYS_CONFIGURATION_ERROR` | 500 | Erro de configuração do sistema |
+| `SYS_RATE_LIMIT_EXCEEDED` | 429 | Limite de requisições por janela excedido (rate limiting) |
 
 ---
 
