@@ -1,12 +1,12 @@
 # ── Stage 1: Dependencies ───────────────────────────────────────
-FROM node:24-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
 # ── Stage 2: Build ──────────────────────────────────────────────
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -22,7 +22,7 @@ ENV NODE_ENV=$NODE_ENV
 RUN npm run build && npm run verify:bundle-env
 
 # ── Stage 3: Production runtime (serve) ────────────────────────
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 
 # OCI image metadata
 LABEL org.opencontainers.image.title="L2SLedger Frontend" \
