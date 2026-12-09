@@ -1,5 +1,6 @@
 using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
+using L2SLedger.API.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Serilog;
@@ -49,6 +50,10 @@ public static class AuthenticationExtensions
     /// </summary>
     public static IServiceCollection AddCookieAuthenticationConfiguration(this IServiceCollection services)
     {
+        // Eventos com revalidação da sessão a cada requisição (Requirement 1).
+        // Com EventsType definido, o ASP.NET Core ignora options.Events.
+        services.AddScoped<SessionValidationEvents>();
+
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             {
@@ -58,16 +63,7 @@ public static class AuthenticationExtensions
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.ExpireTimeSpan = TimeSpan.FromHours(6);
                 options.SlidingExpiration = true;
-                options.Events.OnRedirectToLogin = context =>
-                {
-                    context.Response.StatusCode = 401;
-                    return Task.CompletedTask;
-                };
-                options.Events.OnRedirectToAccessDenied = context =>
-                {
-                    context.Response.StatusCode = 403;
-                    return Task.CompletedTask;
-                };
+                options.EventsType = typeof(SessionValidationEvents);
             });
 
         services.AddAuthorization();

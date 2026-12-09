@@ -34,18 +34,11 @@ public class PeriodBalanceService : IPeriodBalanceService
         var startDate = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
         var endDate = startDate.AddMonths(1).AddDays(-1).AddHours(23).AddMinutes(59).AddSeconds(59);
 
-        // Fetch all transactions in the period
-        // Note: Using a system userId placeholder - in production, this should be context-aware
-        // For snapshot calculation, we need ALL transactions regardless of user
-        var (transactions, _) = await _transactionRepository.GetByFiltersAsync(
-            userId: Guid.Empty, // Special case: get all transactions for snapshot
-            page: 1,
-            pageSize: int.MaxValue,
-            categoryId: null,
-            type: null,
-            startDate: startDate,
-            endDate: endDate,
-            cancellationToken: cancellationToken);
+        // Snapshot de fechamento usa as transações de todos os usuários, sem filtro de dono.
+        var transactions = await _transactionRepository.GetAllByPeriodAsync(
+            startDate,
+            endDate,
+            cancellationToken);
 
         // Group transactions by category
         var categoryGroups = transactions

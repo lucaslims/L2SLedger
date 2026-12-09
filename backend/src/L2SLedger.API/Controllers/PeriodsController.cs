@@ -107,6 +107,7 @@ public class PeriodsController : ControllerBase
     /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <returns>Período financeiro criado.</returns>
     [HttpPost]
+    [Authorize(Roles = "Admin,Financeiro")]
     [ProducesResponseType(typeof(FinancialPeriodDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]

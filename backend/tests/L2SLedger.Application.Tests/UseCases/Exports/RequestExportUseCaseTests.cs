@@ -25,7 +25,22 @@ public class RequestExportUseCaseTests
         _useCase = new RequestExportUseCase(
             _mockRepository.Object,
             _mockCurrentUserService.Object,
-            _mockLogger.Object);
+            _mockLogger.Object,
+            maxActivePerUser: 3);
+    }
+
+    private Export? _admittedExport;
+
+    /// <summary>
+    /// Configura o repositório para admitir a exportação e guarda a entidade recebida,
+    /// para que as asserções usem o Id que o caso de uso de fato criou.
+    /// </summary>
+    private void SetupAdmission()
+    {
+        _mockRepository
+            .Setup(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), 3))
+            .Callback<Export, int>((export, _) => _admittedExport = export)
+            .ReturnsAsync(true);
     }
 
     [Fact]
@@ -42,33 +57,24 @@ public class RequestExportUseCaseTests
             TransactionType = null
         };
 
-        var createdExport = new Export(
-            exportType: "Transactions",
-            format: ExportFormat.Csv,
-            parametersJson: "{\"StartDate\":\"2026-01-01T00:00:00\",\"EndDate\":\"2026-01-31T00:00:00\",\"CategoryId\":null,\"TransactionType\":null}",
-            requestedByUserId: userId
-        );
-
         _mockCurrentUserService
             .Setup(s => s.GetUserId())
             .Returns(userId);
 
-        _mockRepository
-            .Setup(r => r.AddAsync(It.IsAny<Export>()))
-            .ReturnsAsync(createdExport);
+        SetupAdmission();
 
         // Act
         var result = await _useCase.ExecuteAsync(request);
 
         // Assert
         result.Should().NotBeNull();
-        result.Id.Should().Be(createdExport.Id);
+        result.Id.Should().Be(_admittedExport!.Id);
         result.ExportType.Should().Be("Transactions");
         result.Format.Should().Be("Csv");
         result.Status.Should().Be("Pending");
         result.RequestedByUserId.Should().Be(userId);
 
-        _mockRepository.Verify(r => r.AddAsync(It.IsAny<Export>()), Times.Once);
+        _mockRepository.Verify(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), 3), Times.Once);
     }
 
     [Fact]
@@ -86,20 +92,11 @@ public class RequestExportUseCaseTests
             TransactionType = 1
         };
 
-        var createdExport = new Export(
-            exportType: "Transactions",
-            format: ExportFormat.Pdf,
-            parametersJson: $"{{\"StartDate\":\"2026-01-01T00:00:00\",\"EndDate\":\"2026-01-31T00:00:00\",\"CategoryId\":\"{categoryId}\",\"TransactionType\":\"Expense\"}}",
-            requestedByUserId: userId
-        );
-
         _mockCurrentUserService
             .Setup(s => s.GetUserId())
             .Returns(userId);
 
-        _mockRepository
-            .Setup(r => r.AddAsync(It.IsAny<Export>()))
-            .ReturnsAsync(createdExport);
+        SetupAdmission();
 
         // Act
         var result = await _useCase.ExecuteAsync(request);
@@ -108,9 +105,9 @@ public class RequestExportUseCaseTests
         result.Should().NotBeNull();
         result.Format.Should().Be("Pdf");
         result.ParametersJson.Should().Contain(categoryId.ToString());
-        result.ParametersJson.Should().Contain("Expense");
+        result.ParametersJson.Should().Contain("\"TransactionType\":1");
 
-        _mockRepository.Verify(r => r.AddAsync(It.IsAny<Export>()), Times.Once);
+        _mockRepository.Verify(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), 3), Times.Once);
     }
 
     [Fact]
@@ -127,20 +124,11 @@ public class RequestExportUseCaseTests
             TransactionType = null
         };
 
-        var createdExport = new Export(
-            exportType: "Transactions",
-            format: ExportFormat.Csv,
-            parametersJson: "{}",
-            requestedByUserId: userId
-        );
-
         _mockCurrentUserService
             .Setup(s => s.GetUserId())
             .Returns(userId);
 
-        _mockRepository
-            .Setup(r => r.AddAsync(It.IsAny<Export>()))
-            .ReturnsAsync(createdExport);
+        SetupAdmission();
 
         // Act
         await _useCase.ExecuteAsync(request);
@@ -150,7 +138,7 @@ public class RequestExportUseCaseTests
             x => x.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains($"Exportação {createdExport.Id} solicitada pelo usuário {userId}")),
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains($"Exportação {_admittedExport!.Id} solicitada pelo usuário {userId}")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -170,20 +158,11 @@ public class RequestExportUseCaseTests
             TransactionType = null
         };
 
-        var createdExport = new Export(
-            exportType: "Transactions",
-            format: ExportFormat.Csv,
-            parametersJson: "{}",
-            requestedByUserId: userId
-        );
-
         _mockCurrentUserService
             .Setup(s => s.GetUserId())
             .Returns(userId);
 
-        _mockRepository
-            .Setup(r => r.AddAsync(It.IsAny<Export>()))
-            .ReturnsAsync(createdExport);
+        SetupAdmission();
 
         // Act
         var result = await _useCase.ExecuteAsync(request);

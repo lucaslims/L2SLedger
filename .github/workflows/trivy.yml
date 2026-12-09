@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Build backend image
         run: |
@@ -35,16 +35,19 @@ jobs:
 
       - name: Run Trivy vulnerability scanner (backend)
         # Pinned to commit SHA for supply-chain integrity
-        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe
+        # Informational pass for the SARIF upload. The gate step below fails the job.
+        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe # v0.5.0
         with:
           image-ref: 'l2sledger-backend:${{ github.sha }}'
           format: 'template'
           template: '@/contrib/sarif.tpl'
           output: 'trivy-backend.sarif'
           severity: 'CRITICAL,HIGH,MEDIUM'
+          exit-code: '0'
 
       - name: Upload Trivy backend scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@03e4368ac7daa2bd82b3e85262f3bf87ee112f57
+        if: always()
+        uses: github/codeql-action/upload-sarif@03e4368ac7daa2bd82b3e85262f3bf87ee112f57 # v3.36.0
         with:
           sarif_file: 'trivy-backend.sarif'
           category: trivy-backend
@@ -55,16 +58,54 @@ jobs:
 
       - name: Run Trivy vulnerability scanner (frontend)
         # Pinned to commit SHA for supply-chain integrity
-        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe
+        # Informational pass for the SARIF upload. The gate step below fails the job.
+        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe # v0.5.0
         with:
           image-ref: 'l2sledger-frontend:${{ github.sha }}'
           format: 'template'
           template: '@/contrib/sarif.tpl'
           output: 'trivy-frontend.sarif'
           severity: 'CRITICAL,HIGH,MEDIUM'
+          exit-code: '0'
 
       - name: Upload Trivy frontend scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@03e4368ac7daa2bd82b3e85262f3bf87ee112f57
+        if: always()
+        uses: github/codeql-action/upload-sarif@03e4368ac7daa2bd82b3e85262f3bf87ee112f57 # v3.36.0
         with:
           sarif_file: 'trivy-frontend.sarif'
           category: trivy-frontend
+
+      # Gate steps run with if: always() so that a failing image does not skip the
+      # other image's gate or the .env check.
+      - name: Trivy gate (backend, fails on fixable CRITICAL/HIGH)
+        if: always()
+        # Pinned to commit SHA for supply-chain integrity
+        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe # v0.5.0
+        with:
+          image-ref: 'l2sledger-backend:${{ github.sha }}'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Trivy gate (frontend, fails on fixable CRITICAL/HIGH)
+        if: always()
+        # Pinned to commit SHA for supply-chain integrity
+        uses: aquasecurity/trivy-action@7b7aa264d83dc58691451798b4d117d53d21edfe # v0.5.0
+        with:
+          image-ref: 'l2sledger-frontend:${{ github.sha }}'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Fail if .env files are tracked by git
+        if: always()
+        run: |
+          tracked="$(git ls-files .env frontend/.env)"
+          if [ -n "$tracked" ]; then
+            echo "::error::Tracked env file(s) found. Remove them from the index (git rm --cached) and rotate any secret they contained:"
+            echo "$tracked"
+            exit 1
+          fi
+          echo "No .env or frontend/.env is tracked by git."

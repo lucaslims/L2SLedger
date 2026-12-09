@@ -112,6 +112,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SYS_INTERNAL_ERROR: 'Erro interno do servidor. Tente novamente mais tarde.',
   SYS_SERVICE_UNAVAILABLE: 'Serviço temporariamente indisponível.',
   SYS_DATABASE_ERROR: 'Erro de banco de dados.',
+  SYS_RATE_LIMIT_EXCEEDED: 'Muitas requisições em pouco tempo. Aguarde e tente novamente.',
 
   // Integrations
   INT_FIREBASE_UNAVAILABLE: 'Serviço Firebase temporariamente indisponível.',

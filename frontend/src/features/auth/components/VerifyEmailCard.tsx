@@ -10,6 +10,7 @@ import { useResendVerification } from '../hooks/useResendVerification';
 import { CheckCircle2, Mail, AlertCircle, Clock } from 'lucide-react';
 import { Alert, AlertDescription } from '@/shared/components/ui/alert';
 import { ApiError } from '@/shared/types/errors.types';
+import { getEnv } from '@/shared/lib/env';
 import { useState, useEffect } from 'react';
 
 interface VerifyEmailCardProps {
@@ -23,8 +24,9 @@ interface VerifyEmailCardProps {
 export function VerifyEmailCard({ email }: VerifyEmailCardProps) {
   const { mutate: resendEmail, isPending, isSuccess, error } = useResendVerification();
 
-  // Timer configurável via .env (padrão: 60 segundos)
-  const cooldownSeconds = Number(import.meta.env.VITE_EMAIL_VERIFICATION_RESEND_COOLDOWN) || 60;
+  // Timer configurável por VITE_EMAIL_VERIFICATION_RESEND_COOLDOWN (padrão: 60 segundos).
+  // Lido por getEnv, para não embutir o valor no bundle.
+  const cooldownSeconds = Number(getEnv('VITE_EMAIL_VERIFICATION_RESEND_COOLDOWN')) || 60;
   const [remainingTime, setRemainingTime] = useState(0);
   const [canResend, setCanResend] = useState(true);
 

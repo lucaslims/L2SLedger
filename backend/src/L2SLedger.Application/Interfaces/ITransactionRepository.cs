@@ -25,7 +25,9 @@ public interface ITransactionRepository
     /// <summary>
     /// Obtém transações com filtros e paginação.
     /// </summary>
+    /// <param name="userId">Dono das transações. Não pode ser <see cref="Guid.Empty"/>; use <see cref="GetAllByPeriodAsync"/> para ler transações de todos os usuários.</param>
     /// <returns>Tupla com lista de transações e total de registros.</returns>
+    /// <exception cref="ArgumentException">Quando <paramref name="userId"/> é <see cref="Guid.Empty"/>.</exception>
     Task<(List<Transaction> transactions, int totalCount)> GetByFiltersAsync(
         Guid userId,
         int page,
@@ -72,5 +74,14 @@ public interface ITransactionRepository
         Guid userId,
         DateTime startDate,
         DateTime endDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Obtém as transações não excluídas de todos os usuários cuja data esteja no período.
+    /// Usado no fechamento de período (snapshot), que não é filtrado por dono.
+    /// </summary>
+    Task<List<Transaction>> GetAllByPeriodAsync(
+        DateTime start,
+        DateTime end,
         CancellationToken cancellationToken = default);
 }

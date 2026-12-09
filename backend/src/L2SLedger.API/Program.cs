@@ -1,4 +1,6 @@
 using L2SLedger.API.Configuration;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Serilog;
 
 // Configurar Serilog (ADR-006, ADR-013)
@@ -55,6 +57,34 @@ try
 
     // Configurar CORS (ADR-018)
     builder.Services.AddCorsConfiguration(builder.Configuration);
+
+    // Configurar cabeçalhos encaminhados aceitos somente da rede do Caddy (Requirement 3)
+    builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
+
+    // Configurar rate limiting para rotas sensíveis de autenticação
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.AddPolicy("auth", context =>
+        {
+            var partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey,
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        });
+
+        // Política de exportações por usuário (Requirement 12.5)
+        options.AddExportsPolicy();
+
+        // Rejeições de qualquer política usam o contrato ErrorResponse (ADR-021)
+        options.AddStandardRejectionResponse();
+    });
 
     var app = builder.Build();
 

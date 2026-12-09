@@ -26,11 +26,6 @@ public class ExportDto
     public string Status { get; set; } = string.Empty;
 
     /// <summary>
-    /// Caminho do arquivo exportado, se disponível.
-    /// </summary>
-    public string? FilePath { get; set; }
-
-    /// <summary>
     /// Tamanho do arquivo em bytes, se disponível.
     /// </summary>
     public long? FileSizeBytes { get; set; }

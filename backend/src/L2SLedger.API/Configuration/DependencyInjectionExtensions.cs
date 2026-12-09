@@ -73,6 +73,7 @@ public static class DependencyInjectionExtensions
     public static IServiceCollection AddAuthUseCases(this IServiceCollection services)
     {
         services.AddScoped<FirebaseLoginUseCase>();
+        services.AddScoped<RefreshSessionUseCase>();
 
         return services;
     }
@@ -141,7 +142,13 @@ public static class DependencyInjectionExtensions
     /// </summary>
     public static IServiceCollection AddExportUseCases(this IServiceCollection services)
     {
-        services.AddScoped<RequestExportUseCase>();
+        services.AddScoped<RequestExportUseCase>(sp => new RequestExportUseCase(
+            sp.GetRequiredService<IExportRepository>(),
+            sp.GetRequiredService<ICurrentUserService>(),
+            sp.GetRequiredService<ILogger<RequestExportUseCase>>(),
+            sp.GetRequiredService<IConfiguration>().GetValue(
+                "Exports:MaxActivePerUser",
+                RequestExportUseCase.DefaultMaxActivePerUser)));
         services.AddScoped<GetExportStatusUseCase>();
         services.AddScoped<GetExportByIdUseCase>();
         services.AddScoped<DownloadExportUseCase>();
@@ -181,7 +188,12 @@ public static class DependencyInjectionExtensions
     /// </summary>
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
-        services.AddScoped<IFirebaseAuthService, FirebaseAuthService>();
+        // FirebaseAuth.DefaultInstance é lido na resolução (após FirebaseApp.Create em AddFirebaseConfiguration).
+        services.AddScoped<IFirebaseIdTokenVerifier>(_ => new FirebaseIdTokenVerifierAdapter(
+            FirebaseAdmin.Auth.FirebaseAuth.DefaultInstance));
+        services.AddScoped<IFirebaseAuthService>(sp => new FirebaseAuthService(
+            sp.GetRequiredService<ILogger<FirebaseAuthService>>(),
+            sp.GetRequiredService<IFirebaseIdTokenVerifier>()));
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ICsvExportService, CsvExportService>();
         services.AddScoped<IPdfExportService, PdfExportService>();

@@ -30,6 +30,8 @@ Bancos, configurações e credentials são **completamente isolados** entre ambi
 | 8 | [Monitoramento e Health](8-monitoring-health.md) | Health checks, logs e métricas |
 | 9 | [Troubleshooting](9-troubleshooting.md) | Problemas comuns |
 | 10 | [Rollback e Recuperação](10-rollback-recovery.md) | Rollback e disaster recovery |
+| 11 | [Ações Manuais de Segurança](manual-security-actions.md) | Rotação de senha, restrição da chave Firebase, revisão do Git e variáveis novas |
+| 12 | [Configuração de Runtime Pública](public-runtime-config.md) | O que é público em `/env-config.js`, whitelist do `env.sh` e regra do prefixo `VITE_` |
 
 ---
 

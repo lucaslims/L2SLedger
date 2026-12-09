@@ -3,6 +3,7 @@ using L2SLedger.Application.Common.Logging;
 using L2SLedger.Application.UseCases.Exports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace L2SLedger.API.Controllers;
 
@@ -47,6 +48,7 @@ public class ExportsController : ControllerBase
     /// <param name="request">Parâmetros da exportação (formato, período, filtros)</param>
     /// <returns>ID da exportação criada</returns>
     [HttpPost("transactions")]
+    [EnableRateLimiting("exports")]
     [ProducesResponseType(typeof(ExportDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RequestExport([FromBody] RequestExportRequest request)

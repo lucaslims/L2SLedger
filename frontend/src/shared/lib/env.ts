@@ -1,9 +1,14 @@
 /**
- * Lê uma variável de ambiente com suporte a runtime injection (Docker)
- * e fallback para Vite build-time (desenvolvimento local).
+ * Lê uma variável de configuração do frontend.
  *
- * Em produção (Docker): lê de window.__ENV__ (gerado por env.sh)
- * Em dev (vite dev):    lê de import.meta.env
+ * Ordem de leitura:
+ * 1. window.__ENV__ (Runtime_Env, gerado por docker/env.sh em /env-config.js). É a única
+ *    fonte em produção.
+ * 2. import.meta.env[key], somente quando import.meta.env.DEV é verdadeiro (vite dev e
+ *    testes com Vitest). Em build de produção o ramo some e nenhum valor é embutido.
+ *
+ * O build de produção usa `envPrefix` neutro (vite.config.ts), então nenhuma variável
+ * VITE_* do ambiente ou do `.env` entra no bundle. `npm run verify:bundle-env` confere isso.
  *
  * ## Segurança
  *
@@ -15,7 +20,8 @@
  * - VITE_FIREBASE_* (6 vars - públicas por design, protegidas por Firebase rules)
  * - VITE_EMAIL_VERIFICATION_RESEND_COOLDOWN (config de UX segura)
  *
- * ⚠️ **VITE_ENABLE_DEVTOOLS** é explicitamente excluída de produção.
+ * Os valores do Runtime_Env são públicos para qualquer visitante. Nenhum segredo
+ * pode usar o prefixo `VITE_`.
  *
  * Para adicionar uma nova variável pública, ela deve ser:
  * 1. Adicionada à whitelist em `docker/env.sh`
@@ -39,6 +45,6 @@ export function getEnv(key: string): string | undefined {
     return window.__ENV__[key];
   }
 
-  // 2. Build-time (Vite dev / build com .env)
-  return import.meta.env[key] as string | undefined;
+  // 2. Build-time fallback: só em dev e testes
+  return import.meta.env.DEV ? (import.meta.env[key] as string | undefined) : undefined;
 }

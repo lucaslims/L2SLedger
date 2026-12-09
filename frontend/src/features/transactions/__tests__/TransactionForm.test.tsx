@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
@@ -176,5 +176,119 @@ describe('TransactionForm', () => {
     await user.click(switchEl);
 
     expect(await screen.findByLabelText('Dia do mês (1-31)')).toBeInTheDocument();
+  });
+
+  describe('mensagens de validação', () => {
+    const transactionDto: TransactionDto = {
+      id: '1',
+      description: 'Supermercado',
+      amount: 150.5,
+      type: 2,
+      transactionDate: '2026-01-15T00:00:00Z',
+      categoryId: 'cat-1',
+      categoryName: 'Alimentação',
+      userId: 'user-1',
+      notes: null,
+      isRecurring: false,
+      recurringDay: null,
+      createdAt: '2026-01-15T10:00:00Z',
+      updatedAt: '2026-01-15T10:00:00Z',
+    };
+
+    it('deve exibir as mensagens de campos obrigatórios vazios', async () => {
+      const user = userEvent.setup();
+      render(<TransactionForm onSubmit={mockOnSubmit} />, { wrapper: createWrapper() });
+
+      await user.click(screen.getByRole('button', { name: 'Criar Transação' }));
+
+      expect(
+        await screen.findByText('Descrição é obrigatória', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByText('Valor deve ser maior que zero', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByText('Selecione uma categoria', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Informe um valor válido" quando o valor não é numérico', async () => {
+      const user = userEvent.setup();
+      render(
+        <TransactionForm
+          initialValues={{ ...transactionDto, amount: Number.NaN }}
+          onSubmit={mockOnSubmit}
+        />,
+        { wrapper: createWrapper() }
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Atualizar' }));
+
+      expect(
+        await screen.findByText('Informe um valor válido', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Selecione uma data" quando a data é removida', async () => {
+      const user = userEvent.setup();
+      render(<TransactionForm onSubmit={mockOnSubmit} />, { wrapper: createWrapper() });
+
+      // Clicar no dia selecionado no calendário limpa a data
+      await user.click(screen.getByLabelText('Data'));
+      const selectedDay = await screen.findByRole('gridcell', { selected: true });
+      await user.click(within(selectedDay).getByRole('button'));
+
+      await user.click(screen.getByRole('button', { name: 'Criar Transação' }));
+
+      expect(await screen.findByText('Selecione uma data', { selector: 'p' })).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Máximo 200 caracteres" para descrição longa', async () => {
+      const user = userEvent.setup();
+      render(<TransactionForm onSubmit={mockOnSubmit} />, { wrapper: createWrapper() });
+
+      await user.click(screen.getByLabelText('Descrição'));
+      await user.paste('a'.repeat(201));
+      await user.click(screen.getByRole('button', { name: 'Criar Transação' }));
+
+      expect(
+        await screen.findByText('Máximo 200 caracteres', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Máximo 1000 caracteres" para observações longas', async () => {
+      const user = userEvent.setup();
+      render(<TransactionForm onSubmit={mockOnSubmit} />, { wrapper: createWrapper() });
+
+      await user.click(screen.getByLabelText('Observações (opcional)'));
+      await user.paste('a'.repeat(1001));
+      await user.click(screen.getByRole('button', { name: 'Criar Transação' }));
+
+      expect(
+        await screen.findByText('Máximo 1000 caracteres', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Dia de recorrência é obrigatório (1-31)" sem dia informado', async () => {
+      const user = userEvent.setup();
+      render(<TransactionForm onSubmit={mockOnSubmit} />, { wrapper: createWrapper() });
+
+      await user.type(screen.getByLabelText('Descrição'), 'Aluguel');
+      await user.type(screen.getByLabelText('Valor (R$)'), '1200');
+      await user.click(screen.getByLabelText('Categoria'));
+      await user.click(await screen.findByRole('option', { name: 'Alimentação' }));
+      await user.click(screen.getByRole('switch'));
+      await user.click(screen.getByRole('button', { name: 'Criar Transação' }));
+
+      expect(
+        await screen.findByText('Dia de recorrência é obrigatório (1-31)', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
   });
 });

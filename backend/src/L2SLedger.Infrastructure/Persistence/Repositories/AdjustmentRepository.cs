@@ -100,7 +100,7 @@ public class AdjustmentRepository : IAdjustmentRepository
         var adjustments = await query
             .OrderByDescending(a => a.AdjustmentDate)
             .ThenByDescending(a => a.CreatedAt)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

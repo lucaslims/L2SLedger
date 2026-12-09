@@ -1,3 +1,4 @@
+using FluentValidation;
 using L2SLedger.Application.DTOs.Exports;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Application.Common.Logging;
@@ -11,6 +12,7 @@ namespace L2SLedger.Application.UseCases.Exports;
 public class GetExportsUseCase
 {
     private readonly IExportRepository _exportRepository;
+    private readonly IValidator<GetExportsRequest> _validator;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<GetExportsUseCase> _logger;
 
@@ -18,14 +20,17 @@ public class GetExportsUseCase
     /// Construtor do caso de uso.
     /// </summary>
     /// <param name="exportRepository">Repositório de exportações.</param>
+    /// <param name="validator">Validador de paginação e filtros.</param>
     /// <param name="currentUserService">Serviço para obter o usuário atual.</param>
     /// <param name="logger">Logger para registrar informações.</param>
     public GetExportsUseCase(
         IExportRepository exportRepository,
+        IValidator<GetExportsRequest> validator,
         ICurrentUserService currentUserService,
         ILogger<GetExportsUseCase> logger)
     {
         _exportRepository = exportRepository;
+        _validator = validator;
         _currentUserService = currentUserService;
         _logger = logger;
     }
@@ -34,9 +39,20 @@ public class GetExportsUseCase
     /// Executa o caso de uso para listar exportações.
     /// </summary>
     /// <param name="request">Parâmetros de filtro e paginação.</param>
+    /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <returns>Lista paginada de exportações.</returns>
-    public async Task<GetExportsResponse> ExecuteAsync(GetExportsRequest request)
+    /// <exception cref="ValidationException">Quando Page ou PageSize estão fora dos limites.</exception>
+    public async Task<GetExportsResponse> ExecuteAsync(
+        GetExportsRequest request,
+        CancellationToken cancellationToken = default)
     {
+        // Validação
+        var validationResult = await _validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
         var userId = _currentUserService.GetUserId();
         var isAdmin = _currentUserService.IsInRole("Admin");
 
@@ -87,7 +103,6 @@ public class GetExportsUseCase
                 ExportType = e.ExportType,
                 Format = e.Format.ToString(),
                 Status = e.Status.ToString(),
-                FilePath = e.FilePath,
                 FileSizeBytes = e.FileSizeBytes,
                 ParametersJson = e.ParametersJson,
                 RequestedByUserId = e.RequestedByUserId,
