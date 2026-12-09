@@ -12,7 +12,8 @@ namespace L2SLedger.Application.Tests.UseCases.Exports;
 
 /// <summary>
 /// Exemplos do limite de exportações pendentes ou em processamento por usuário (Requirement 12.4).
-/// O limite é 3, conforme Exports:MaxActivePerUser.
+/// O limite é 3, conforme Exports:MaxActivePerUser. A decisão de admissão é tomada pelo repositório,
+/// de forma atômica; o caso de uso só traduz a recusa em ExportLimitExceededException.
 /// </summary>
 public class RequestExportLimitTests
 {
@@ -45,38 +46,28 @@ public class RequestExportLimitTests
     };
 
     [Fact]
-    public async Task ExecuteAsync_WhenActiveCountIsTwo_CreatesExport()
+    public async Task ExecuteAsync_WhenRepositoryAdmitsExport_CreatesExport()
     {
         // Arrange
-        _mockRepository.Setup(r => r.CountActiveByUserAsync(_userId)).ReturnsAsync(2);
-
-        var createdExport = new Export(
-            exportType: "Transactions",
-            format: ExportFormat.Csv,
-            parametersJson: "{}",
-            requestedByUserId: _userId
-        );
-
         _mockRepository
-            .Setup(r => r.AddAsync(It.IsAny<Export>()))
-            .ReturnsAsync(createdExport);
+            .Setup(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), Limit))
+            .ReturnsAsync(true);
 
         // Act
         var result = await _useCase.ExecuteAsync(CreateRequest());
 
         // Assert
         result.Status.Should().Be("Pending");
-        _mockRepository.Verify(r => r.CountActiveByUserAsync(_userId), Times.Once);
-        _mockRepository.Verify(r => r.AddAsync(It.IsAny<Export>()), Times.Once);
+        _mockRepository.Verify(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), Limit), Times.Once);
     }
 
-    [Theory]
-    [InlineData(3)]
-    [InlineData(4)]
-    public async Task ExecuteAsync_WhenActiveCountReachesLimit_ThrowsExportLimitExceeded(int activeCount)
+    [Fact]
+    public async Task ExecuteAsync_WhenRepositoryRejectsAdmission_ThrowsExportLimitExceeded()
     {
         // Arrange
-        _mockRepository.Setup(r => r.CountActiveByUserAsync(_userId)).ReturnsAsync(activeCount);
+        _mockRepository
+            .Setup(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), Limit))
+            .ReturnsAsync(false);
 
         // Act
         Func<Task> act = () => _useCase.ExecuteAsync(CreateRequest());
@@ -84,6 +75,5 @@ public class RequestExportLimitTests
         // Assert
         var exception = await act.Should().ThrowAsync<ExportLimitExceededException>();
         exception.Which.Code.Should().Be(ErrorCodes.EXPORT_LIMIT_EXCEEDED);
-        _mockRepository.Verify(r => r.AddAsync(It.IsAny<Export>()), Times.Never);
     }
 }

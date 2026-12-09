@@ -25,12 +25,11 @@ public static class CorsOriginsProvider
 
         var section = configuration.GetSection(ConfigKey);
 
-        // Lista indexada tem prioridade. Sem filhos, o valor da própria chave é o texto único.
-        string?[] entries = section.GetChildren().Select(child => child.Value).ToArray();
-        if (entries.Length == 0)
-        {
-            entries = [section.Value];
-        }
+        // Um valor escalar explícito (ex.: Cors__AllowedOrigins no ambiente) sobrescreve a lista
+        // indexada herdada do appsettings. Sem valor escalar, usa a lista indexada.
+        string?[] entries = section.Value is not null
+            ? [section.Value]
+            : section.GetChildren().Select(child => child.Value).ToArray();
 
         var origins = entries
             .SelectMany(entry => (entry ?? string.Empty).Split(','))

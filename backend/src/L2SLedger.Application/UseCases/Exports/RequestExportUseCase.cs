@@ -51,12 +51,6 @@ public class RequestExportUseCase
     {
         var userId = _currentUserService.GetUserId();
 
-        var activeCount = await _exportRepository.CountActiveByUserAsync(userId);
-        if (activeCount >= _maxActivePerUser)
-        {
-            throw new ExportLimitExceededException(_maxActivePerUser);
-        }
-
         // Serializar parâmetros
         var parametersJson = JsonSerializer.Serialize(new
         {
@@ -66,7 +60,7 @@ public class RequestExportUseCase
             request.TransactionType
         });
 
-        // Criar exportação
+        // Criar exportação. A verificação do limite e a inserção são atômicas no repositório.
         var export = new Export(
             exportType: "Transactions",
             format: (ExportFormat)request.Format,
@@ -74,25 +68,29 @@ public class RequestExportUseCase
             requestedByUserId: userId
         );
 
-        var created = await _exportRepository.AddAsync(export);
+        var admitted = await _exportRepository.TryAddIfBelowActiveLimitAsync(export, _maxActivePerUser);
+        if (!admitted)
+        {
+            throw new ExportLimitExceededException(_maxActivePerUser);
+        }
 
         _logger.LogInformation(
             "Exportação {ExportId} solicitada pelo usuário {UserId}. Formato: {Format}",
-            created.Id,
+            export.Id,
             userId,
             LogSanitizer.Sanitize(((ExportFormat)request.Format).ToString())
         );
 
         return new ExportDto
         {
-            Id = created.Id,
-            ExportType = created.ExportType,
-            Format = created.Format.ToString(),
-            Status = created.Status.ToString(),
-            ParametersJson = created.ParametersJson,
-            RequestedByUserId = created.RequestedByUserId,
-            RequestedAt = created.RequestedAt,
-            CreatedAt = created.CreatedAt
+            Id = export.Id,
+            ExportType = export.ExportType,
+            Format = export.Format.ToString(),
+            Status = export.Status.ToString(),
+            ParametersJson = export.ParametersJson,
+            RequestedByUserId = export.RequestedByUserId,
+            RequestedAt = export.RequestedAt,
+            CreatedAt = export.CreatedAt
         };
     }
 }

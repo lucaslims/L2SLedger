@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using L2SLedger.API.Contracts;
+using L2SLedger.Domain.Constants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -30,6 +32,29 @@ public static class RateLimitingExtensions
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+        return options;
+    }
+
+    /// <summary>
+    /// Rejeições do rate limiter, de qualquer política, respondem 429 com o contrato ErrorResponse
+    /// e o código SYS_RATE_LIMIT_EXCEEDED, no mesmo formato dos demais erros da API.
+    /// </summary>
+    public static RateLimiterOptions AddStandardRejectionResponse(this RateLimiterOptions options)
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            var httpContext = context.HttpContext;
+            httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+            var error = ErrorResponse.Create(
+                ErrorCodes.SYS_RATE_LIMIT_EXCEEDED,
+                "Muitas requisições em pouco tempo. Tente novamente em instantes.",
+                traceId: httpContext.TraceIdentifier);
+
+            await httpContext.Response.WriteAsJsonAsync(error, cancellationToken);
+        };
 
         return options;
     }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using FluentAssertions;
 using FluentValidation;
 using L2SLedger.API.Configuration;
@@ -9,6 +10,7 @@ using L2SLedger.API.Controllers;
 using L2SLedger.Application.DTOs.Exports;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Application.Validators.Exports;
+using L2SLedger.Domain.Constants;
 using L2SLedger.Domain.Entities;
 using L2SLedger.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -56,7 +58,32 @@ public class ExportsRateLimitingTests
         var rejected = await SendExportAsync(server, UserA);
 
         rejected.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
-        repository.Verify(r => r.AddAsync(It.IsAny<Export>()), Times.Exactly(ExportLimit));
+        repository.Verify(
+            r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), It.IsAny<int>()),
+            Times.Exactly(ExportLimit));
+    }
+
+    [Fact]
+    public async Task RejectedExportRequest_ReturnsStandardErrorEnvelope()
+    {
+        var repository = CreateRepositoryMock();
+        using var host = await CreateHostAsync(repository);
+        var server = host.GetTestServer();
+
+        for (var i = 0; i < ExportLimit; i++)
+        {
+            await SendExportAsync(server, UserA);
+        }
+
+        var rejected = await SendExportAsync(server, UserA);
+
+        rejected.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        rejected.Response.ContentType.Should().StartWith("application/json");
+
+        using var document = await JsonDocument.ParseAsync(rejected.Response.Body);
+        var error = document.RootElement.GetProperty("error");
+        error.GetProperty("code").GetString().Should().Be(ErrorCodes.SYS_RATE_LIMIT_EXCEEDED);
+        error.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
     }
 
     [Fact]
@@ -110,8 +137,9 @@ public class ExportsRateLimitingTests
     private static Mock<IExportRepository> CreateRepositoryMock()
     {
         var repository = new Mock<IExportRepository>();
-        repository.Setup(r => r.CountActiveByUserAsync(It.IsAny<Guid>())).ReturnsAsync(0);
-        repository.Setup(r => r.AddAsync(It.IsAny<Export>())).ReturnsAsync((Export export) => export);
+        repository
+            .Setup(r => r.TryAddIfBelowActiveLimitAsync(It.IsAny<Export>(), It.IsAny<int>()))
+            .ReturnsAsync(true);
         return repository;
     }
 
@@ -133,7 +161,7 @@ public class ExportsRateLimitingTests
 
                     services.AddRateLimiter(options =>
                     {
-                        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                        options.AddStandardRejectionResponse();
                         options.AddExportsPolicy();
                     });
 

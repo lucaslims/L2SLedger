@@ -64,7 +64,6 @@ try
     // Configurar rate limiting para rotas sensíveis de autenticação
     builder.Services.AddRateLimiter(options =>
     {
-        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         options.AddPolicy("auth", context =>
         {
             var partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -82,6 +81,9 @@ try
 
         // Política de exportações por usuário (Requirement 12.5)
         options.AddExportsPolicy();
+
+        // Rejeições de qualquer política usam o contrato ErrorResponse (ADR-021)
+        options.AddStandardRejectionResponse();
     });
 
     var app = builder.Build();
