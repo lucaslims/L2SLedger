@@ -1,10 +1,13 @@
 using FluentAssertions;
+using FluentValidation;
 using L2SLedger.Application.DTOs.Exports;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Application.UseCases.Exports;
+using L2SLedger.Application.Validators.Exports;
 using L2SLedger.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Moq;
+using FluentValidationException = FluentValidation.ValidationException;
 
 namespace L2SLedger.Application.Tests.UseCases.Exports;
 
@@ -23,8 +26,62 @@ public class GetExportsUseCaseTests
 
         _useCase = new GetExportsUseCase(
             _mockRepository.Object,
+            new GetExportsRequestValidator(),
             _mockCurrentUserService.Object,
             _mockLogger.Object);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-1, 10)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public async Task ExecuteAsync_WithPageOrPageSizeOutOfRange_ThrowsValidationExceptionWithoutQuerying(
+        int page,
+        int pageSize)
+    {
+        // Arrange
+        var request = new GetExportsRequest { Page = page, PageSize = pageSize };
+
+        // Act
+        var act = () => _useCase.ExecuteAsync(request);
+
+        // Assert
+        await act.Should().ThrowAsync<FluentValidationException>();
+        _mockRepository.Verify(
+            r => r.GetByFiltersAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<int>()),
+            Times.Never);
+        _mockRepository.Verify(
+            r => r.CountByFiltersAsync(It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<int?>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 100)]
+    [InlineData(5, 50)]
+    public async Task ExecuteAsync_WithPageAndPageSizeWithinRange_Succeeds(int page, int pageSize)
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var request = new GetExportsRequest { Page = page, PageSize = pageSize };
+
+        _mockCurrentUserService.Setup(s => s.GetUserId()).Returns(userId);
+        _mockCurrentUserService.Setup(s => s.IsInRole("Admin")).Returns(false);
+
+        _mockRepository
+            .Setup(r => r.GetByFiltersAsync(userId, null, null, page, pageSize))
+            .ReturnsAsync(new List<Export>());
+        _mockRepository
+            .Setup(r => r.CountByFiltersAsync(userId, null, null))
+            .ReturnsAsync(0);
+
+        // Act
+        var result = await _useCase.ExecuteAsync(request);
+
+        // Assert
+        result.Page.Should().Be(page);
+        result.PageSize.Should().Be(pageSize);
     }
 
     [Fact]

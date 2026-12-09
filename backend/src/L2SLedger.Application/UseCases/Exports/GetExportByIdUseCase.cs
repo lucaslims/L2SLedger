@@ -61,7 +61,6 @@ public class GetExportByIdUseCase
             ExportType = export.ExportType,
             Format = export.Format.ToString(),
             Status = export.Status.ToString(),
-            FilePath = export.FilePath,
             FileSizeBytes = export.FileSizeBytes,
             ParametersJson = export.ParametersJson,
             RequestedByUserId = export.RequestedByUserId,

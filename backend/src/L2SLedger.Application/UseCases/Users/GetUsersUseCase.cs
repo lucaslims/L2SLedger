@@ -1,4 +1,5 @@
 using AutoMapper;
+using FluentValidation;
 using L2SLedger.Application.DTOs.Users;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Domain.Entities;
@@ -12,13 +13,16 @@ namespace L2SLedger.Application.UseCases.Users;
 public class GetUsersUseCase
 {
     private readonly IUserRepository _userRepository;
+    private readonly IValidator<GetUsersRequest> _validator;
     private readonly IMapper _mapper;
 
     public GetUsersUseCase(
         IUserRepository userRepository,
+        IValidator<GetUsersRequest> validator,
         IMapper mapper)
     {
         _userRepository = userRepository;
+        _validator = validator;
         _mapper = mapper;
     }
 
@@ -28,10 +32,18 @@ public class GetUsersUseCase
     /// <param name="request">Parâmetros de paginação e filtros.</param>
     /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <returns>Response paginado com usuários.</returns>
+    /// <exception cref="ValidationException">Quando Page, PageSize ou filtros são inválidos.</exception>
     public async Task<GetUsersResponse> ExecuteAsync(
         GetUsersRequest request,
         CancellationToken cancellationToken = default)
     {
+        // Validação
+        var validationResult = await _validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
         // Validar e normalizar limites de paginação
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);

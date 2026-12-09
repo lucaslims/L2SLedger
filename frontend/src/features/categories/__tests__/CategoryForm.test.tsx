@@ -152,4 +152,37 @@ describe('CategoryForm', () => {
       'Moradia'
     );
   });
+
+  describe('mensagens de validação', () => {
+    it('deve exibir "Nome deve ter no máximo 100 caracteres" para nome longo', async () => {
+      const user = userEvent.setup();
+      render(<CategoryForm onSubmit={mockOnSubmit} />);
+
+      await user.click(screen.getByLabelText('Nome da Categoria'));
+      await user.paste('a'.repeat(101));
+      await user.click(screen.getByRole('button', { name: 'Criar' }));
+
+      expect(
+        await screen.findByText('Nome deve ter no máximo 100 caracteres', { selector: 'p' })
+      ).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('deve exibir "Selecione o tipo" quando o tipo recebido é inválido', async () => {
+      // A UI sempre mantém um tipo selecionado, então o valor inválido chega por initialValues
+      const invalidType = 'Transferência' as unknown as 'Income';
+      const user = userEvent.setup();
+      render(
+        <CategoryForm
+          initialValues={{ name: 'Alimentação', type: invalidType }}
+          onSubmit={mockOnSubmit}
+        />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Atualizar' }));
+
+      expect(await screen.findByText('Selecione o tipo', { selector: 'p' })).toBeInTheDocument();
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+  });
 });

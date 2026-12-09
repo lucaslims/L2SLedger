@@ -191,7 +191,7 @@ public class AuditService : IAuditService
         await SaveEventAsync(auditEvent, cancellationToken);
     }
 
-    public async Task LogLoginFailedAsync(string email, string? ipAddress, string reason, CancellationToken cancellationToken = default)
+    public async Task LogLoginFailedAsync(string? email, string? ipAddress, string reason, CancellationToken cancellationToken = default)
     {
         var auditEvent = AuditEvent.CreateAccessEvent(
             AuditEventType.LoginFailed,

@@ -226,3 +226,15 @@ playwright-report/*
 
 # PR models
 docs/PRs/*
+
+# Kiro 
+.kiro/*
+
+# Codex
+.codex/*
+
+# Claude
+.claude/*
+
+# Include MCPs Configuration
+!mcp.json

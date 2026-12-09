@@ -120,6 +120,7 @@ public class TransactionsController : ControllerBase
     /// <param name="cancellationToken">Token de cancelamento</param>
     /// <returns>ID da transação criada</returns>
     [HttpPost]
+    [Authorize(Roles = "Admin,Financeiro")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -172,6 +173,7 @@ public class TransactionsController : ControllerBase
     /// <param name="cancellationToken">Token de cancelamento</param>
     /// <returns>Sem conteúdo</returns>
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin,Financeiro")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -230,6 +232,7 @@ public class TransactionsController : ControllerBase
     /// <param name="cancellationToken">Token de cancelamento</param>
     /// <returns>Sem conteúdo</returns>
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin,Financeiro")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

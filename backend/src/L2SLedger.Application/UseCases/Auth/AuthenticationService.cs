@@ -18,17 +18,20 @@ public class AuthenticationService : IAuthenticationService
     private readonly IFirebaseAuthService _firebaseAuthService;
     private readonly IUserRepository _userRepository;
     private readonly IMapper _mapper;
+    private readonly IAuditService _auditService;
     private readonly ILogger<AuthenticationService> _logger;
 
     public AuthenticationService(
         IFirebaseAuthService firebaseAuthService,
         IUserRepository userRepository,
         IMapper mapper,
+        IAuditService auditService,
         ILogger<AuthenticationService> logger)
     {
         _firebaseAuthService = firebaseAuthService;
         _userRepository = userRepository;
         _mapper = mapper;
+        _auditService = auditService;
         _logger = logger;
     }
 
@@ -36,10 +39,20 @@ public class AuthenticationService : IAuthenticationService
     {
         _logger.LogInformation("Iniciando processo de login");
 
-        // Validar Firebase ID Token
-        var firebaseUser = await _firebaseAuthService.ValidateTokenAsync(
-            request.FirebaseIdToken,
-            cancellationToken);
+        // Validar Firebase ID Token. Falha de token não tem e-mail confiável para auditar.
+        FirebaseUserData firebaseUser;
+        try
+        {
+            firebaseUser = await _firebaseAuthService.ValidateTokenAsync(
+                request.FirebaseIdToken,
+                cancellationToken);
+        }
+        catch (AuthenticationException ex)
+        {
+            // Audita só o código semântico, nunca o token recebido
+            await _auditService.LogLoginFailedAsync(null, null, ex.Code, cancellationToken);
+            throw;
+        }
 
         _logger.LogInformation("Token Firebase validado para usuário {FirebaseUid}", firebaseUser.Uid);
 
@@ -49,6 +62,8 @@ public class AuthenticationService : IAuthenticationService
             _logger.LogWarning(
                 "Tentativa de login com email não verificado: {Email}",
                 LogSanitizer.Sanitize(firebaseUser.Email, maskEmail: true));
+            await _auditService.LogLoginFailedAsync(
+                firebaseUser.Email, null, ErrorCodes.AUTH_EMAIL_NOT_VERIFIED, cancellationToken);
             throw new AuthenticationException(
                 ErrorCodes.AUTH_EMAIL_NOT_VERIFIED,
                 "Email não verificado. Verifique seu email antes de fazer login.");
@@ -107,8 +122,12 @@ public class AuthenticationService : IAuthenticationService
                 _ => "Sua conta está inativa."
             };
 
+            await _auditService.LogLoginFailedAsync(user.Email, null, errorCode, cancellationToken);
+
             throw new AuthenticationException(errorCode, message);
         }
+
+        await _auditService.LogLoginAsync(user.Id, user.Email, null, null, cancellationToken);
 
         var userDto = _mapper.Map<UserDto>(user);
 

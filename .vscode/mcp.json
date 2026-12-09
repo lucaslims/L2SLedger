@@ -1,0 +1,51 @@
+{
+  "servers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ]
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "--registry",
+        "https://registry.npmjs.org",
+        "chrome-devtools-mcp@0.17.0"
+      ]
+    },
+    "l2s-filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${env:L2SLEDGER_PROJECT_FOLDER}",
+        "${env:L2SLEDGER_PROJECT_FOLDER}/docs",
+        "${env:L2SLEDGER_PROJECT_FOLDER}/backend",
+        "${env:L2SLEDGER_PROJECT_FOLDER}/frontend"
+      ]
+    },
+    "l2s-postgres": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres",
+        "${env:L2SLEDGER_POSTGRES_URI}"
+      ]
+    },
+    "l2s-memory": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ]
+    }
+  },
+  "inputs": []
+}

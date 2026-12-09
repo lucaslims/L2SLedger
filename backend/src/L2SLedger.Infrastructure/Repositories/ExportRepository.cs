@@ -64,7 +64,7 @@ public class ExportRepository : IExportRepository
 
         return await query
             .OrderByDescending(e => e.RequestedAt)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync();
     }
@@ -90,6 +90,32 @@ public class ExportRepository : IExportRepository
         }
 
         return await query.CountAsync();
+    }
+
+    public async Task<bool> TryAddIfBelowActiveLimitAsync(Export export, int maxActive)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // Serializa as admissões do mesmo usuário até o commit. O lock de transação é liberado
+        // automaticamente no commit ou no rollback. Sem o lock, duas requisições simultâneas podem
+        // ler a mesma contagem e ambas inserir, ultrapassando o limite.
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({export.RequestedByUserId.ToString()}, 0))");
+
+        var activeCount = await _context.Exports
+            .CountAsync(e => e.RequestedByUserId == export.RequestedByUserId
+                && (e.Status == ExportStatus.Pending || e.Status == ExportStatus.Processing));
+
+        if (activeCount >= maxActive)
+        {
+            return false;
+        }
+
+        await _context.Exports.AddAsync(export);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return true;
     }
 
     public async Task<List<Export>> GetPendingAsync(int limit)

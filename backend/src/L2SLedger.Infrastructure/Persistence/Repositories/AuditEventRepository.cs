@@ -98,7 +98,7 @@ public class AuditEventRepository : IAuditEventRepository
         // Aplicar paginação e ordenação (mais recentes primeiro)
         var events = await query
             .OrderByDescending(a => a.Timestamp)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

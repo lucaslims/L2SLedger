@@ -22,6 +22,8 @@ export default defineConfig({
         '**/*.stories.tsx',
         'src/main.tsx',
         'src/vite-env.d.ts',
+        // Build-time bundle check (executed by CI and Docker build, not by the app)
+        'scripts/verify-bundle-env.mjs',
         // Storybook
         'storybook-static/**',
         '.storybook/**',

@@ -3,8 +3,15 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+const devHost = process.env.FRONTEND_DEV_HOST || '127.0.0.1';
+const previewHost = process.env.FRONTEND_PREVIEW_HOST || '127.0.0.1';
+const shouldGenerateSourceMaps = process.env.GENERATE_SOURCEMAP === 'true';
+
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Em produção nenhuma variável VITE_* entra em import.meta.env: a configuração chega
+  // ao navegador só pelo Runtime_Env (window.__ENV__, gerado por docker/env.sh).
+  envPrefix: mode === 'production' ? 'L2S_NO_CLIENT_ENV_' : 'VITE_',
   plugins: [
     react(),
     VitePWA({
@@ -70,31 +77,40 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
+        manualChunks(id) {
           // Core bundle - loaded first
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          
+          if (
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/react-router-dom/')
+          ) {
+            return 'vendor';
+          }
+
           // Public pages (login, register)
-          public: [
-            './src/features/auth/pages/LoginPage',
-            './src/features/auth/pages/RegisterPage',
-            './src/features/auth/pages/VerifyEmailPage',
-            './src/features/auth/pages/PendingApprovalPage',
-          ],
-          
+          if (
+            id.includes('/src/features/auth/pages/LoginPage') ||
+            id.includes('/src/features/auth/pages/RegisterPage') ||
+            id.includes('/src/features/auth/pages/VerifyEmailPage') ||
+            id.includes('/src/features/auth/pages/PendingApprovalPage')
+          ) {
+            return 'public';
+          }
+
           // Protected pages (lazy loaded after auth)
           // Will be split automatically by dynamic imports
+          return undefined;
         },
       },
     },
-    sourcemap: true,
+    sourcemap: shouldGenerateSourceMaps,
     minify: 'esbuild',
     target: 'es2020',
   },
   server: {
     port: 3000,
     strictPort: true,
-    host: true,
+    host: devHost,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
@@ -106,6 +122,6 @@ export default defineConfig({
   preview: {
     port: 5173,
     strictPort: true,
-    host: true,
+    host: previewHost,
   },
-});
+}));

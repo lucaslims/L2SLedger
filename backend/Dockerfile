@@ -33,6 +33,10 @@ LABEL org.opencontainers.image.title="L2SLedger API" \
       org.opencontainers.image.source="https://github.com/l2s-ledger/cash-flow" \
       org.opencontainers.image.vendor="L2SLedger"
 
+# The base image tag still ships older busybox, libssl3 and libcrypto3 builds that have
+# Alpine fixes (Trivy HIGH findings). Upgrade the packages so the gate passes.
+RUN apk upgrade --no-cache
+
 # Security: create non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 

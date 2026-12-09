@@ -3,13 +3,20 @@
 # with WHITELISTED VITE_* environment variables from the container.
 # Uses explicit whitelist for security (prevents accidental exposure).
 #
-# Security: Only variables in ALLOWED_VARS are exported to window.__ENV__
-# VITE_ENABLE_DEVTOOLS is explicitly excluded from production builds.
+# Security: Only variables in ALLOWED_VARS are exported to window.__ENV__.
+# Any other variable in the container environment (including DB_PASSWORD) is not written.
 
 set -e
 
 ENV_FILE="/tmp/env-config.js"
 TMP_FILE="$(mktemp)"
+
+json_escape() {
+  # JSON.stringify escapes quotes, backslashes and control characters, including values on
+  # a single line (the previous sed pipeline did not). Node is kept in the runtime image
+  # because only npm is removed there.
+  node -e 'process.stdout.write(JSON.stringify(process.argv[1]).slice(1, -1))' -- "$1"
+}
 
 # Explicit whitelist of allowed variables
 ALLOWED_VARS="
@@ -28,14 +35,14 @@ printf 'window.__ENV__ = {\n' > "$TMP_FILE"
 
 COUNT=0
 for VAR in $ALLOWED_VARS; do
-  # Get the value from the environment
-  VALUE=$(eval echo "\$$VAR")
+  # Read only the explicitly allowed variable without eval expansion
+  VALUE=$(printenv "$VAR" 2>/dev/null || true)
   
   # Only export if the variable is set and non-empty
   if [ -n "$VALUE" ]; then
-    # Escape backslashes and single quotes for JavaScript
-    ESCAPED_VALUE=$(printf '%s' "$VALUE" | sed "s/\\\\/\\\\\\\\/g; s/'/\\\\'/g")
-    printf "  %s: '%s',\n" "$VAR" "$ESCAPED_VALUE" >> "$TMP_FILE"
+    # Serialize as JSON-safe strings to avoid breaking env-config.js
+    ESCAPED_VALUE=$(json_escape "$VALUE")
+    printf '  "%s": "%s",\n' "$VAR" "$ESCAPED_VALUE" >> "$TMP_FILE"
     COUNT=$((COUNT + 1))
   fi
 done
@@ -46,7 +53,7 @@ printf '};\n' >> "$TMP_FILE"
 mv "$TMP_FILE" "$ENV_FILE"
 
 echo "[env.sh] env-config.js generated with ${COUNT} whitelisted variable(s)"
-echo "[env.sh] Security: VITE_ENABLE_DEVTOOLS and other non-whitelisted vars excluded"
+echo "[env.sh] Security: non-whitelisted vars excluded"
 
 # Execute the CMD (serve)
 exec "$@"

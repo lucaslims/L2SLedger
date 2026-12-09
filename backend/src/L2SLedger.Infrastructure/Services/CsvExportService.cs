@@ -50,8 +50,8 @@ public class CsvExportService : ICsvExportService
         foreach (var transaction in transactions)
         {
             var date = transaction.TransactionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var description = EscapeCsvField(transaction.Description);
-            var category = transaction.Category != null ? EscapeCsvField(transaction.Category.Name) : "";
+            var description = CsvSanitizer.EscapeField(transaction.Description);
+            var category = transaction.Category != null ? CsvSanitizer.EscapeField(transaction.Category.Name) : "";
             var amount = transaction.Amount.ToString("F2", CultureInfo.InvariantCulture);
             var type = transaction.Type == TransactionType.Income ? "Income" : "Expense";
 
@@ -74,14 +74,5 @@ public class CsvExportService : ICsvExportService
         );
 
         return (filePath, transactions.Count);
-    }
-
-    private string EscapeCsvField(string field)
-    {
-        if (field.Contains(',') || field.Contains('"') || field.Contains('\n'))
-        {
-            return $"\"{field.Replace("\"", "\"\"")}\"";
-        }
-        return field;
     }
 }

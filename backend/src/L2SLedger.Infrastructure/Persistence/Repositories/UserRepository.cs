@@ -114,7 +114,7 @@ public class UserRepository : IUserRepository
         // Aplicar paginação e ordenação
         var users = await query
             .OrderBy(u => u.Email)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

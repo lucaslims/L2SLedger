@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using L2SLedger.API.Contracts;
+using L2SLedger.API.Security;
 using L2SLedger.Application.Common.Logging;
 using L2SLedger.Application.DTOs.Auth;
 using L2SLedger.Application.Interfaces;
@@ -9,6 +10,7 @@ using L2SLedger.Domain.Exceptions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using AppAuthService = L2SLedger.Application.Interfaces.IAuthenticationService;
 
@@ -43,6 +45,7 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -149,10 +152,12 @@ public class AuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Refresh(
         [FromServices] IFirebaseAuthService firebaseAuthService,
+        [FromServices] RefreshSessionUseCase refreshSessionUseCase,
         CancellationToken cancellationToken)
     {
         // Extrair Bearer token do header Authorization
@@ -171,32 +176,30 @@ public class AuthController : ControllerBase
             // Validar token Firebase (ADR-002)
             var firebaseUser = await firebaseAuthService.ValidateTokenAsync(firebaseIdToken, cancellationToken);
 
-            // Recuperar claims atuais do cookie existente (se válido) ou montar mínimas
-            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var emailClaim = User.FindFirst(ClaimTypes.Email)?.Value ?? firebaseUser.Email;
-            var nameClaim = User.FindFirst(ClaimTypes.Name)?.Value ?? firebaseUser.DisplayName ?? firebaseUser.Email;
-            var roleClaims = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-
-            // Se não há sessão backend válida, não é possível renovar sem re-login
-            if (string.IsNullOrWhiteSpace(userIdClaim))
+            // Sem cookie válido não há sessão backend para renovar: é preciso novo login
+            if (!SessionPrincipalEvaluator.TryGetUserId(User, out var cookieUserId))
             {
                 return Unauthorized(ErrorResponse.Create(
                     ErrorCodes.AUTH_INVALID_TOKEN,
                     "Sessão expirada. Realize login novamente."));
             }
 
-            // Reemitir cookie com TTL renovado (ADR-045)
+            // Carrega o dono do cookie e confere Firebase UID e status (Requirement 2.2 e 2.3)
+            var user = await refreshSessionUseCase.ExecuteAsync(firebaseUser.Uid, cookieUserId, cancellationToken);
+
+            // Reemitir cookie com claims vindas do banco, não do cookie anterior (Requirement 2.4)
             var claims = new List<Claim>
             {
-                new(ClaimTypes.NameIdentifier, userIdClaim),
-                new(ClaimTypes.Email, emailClaim),
-                new(ClaimTypes.Name, nameClaim)
+                new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new(ClaimTypes.Email, user.Email),
+                new(ClaimTypes.Name, user.DisplayName)
             };
-            claims.AddRange(roleClaims.Select(r => new Claim(ClaimTypes.Role, r)));
+            claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
 
+            // TTL renovado (ADR-045)
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 principal,
@@ -208,7 +211,7 @@ public class AuthController : ControllerBase
 
             _logger.LogInformation(
                 "Sessão renovada (refresh) para usuário {UserId}",
-                LogSanitizer.Sanitize(userIdClaim));
+                user.Id);
 
             return Ok();
         }
@@ -223,7 +226,7 @@ public class AuthController : ControllerBase
     /// Login direto no Firebase com email e senha (apenas para testes).
     /// </summary>
     /// <remarks>
-    /// ⚠️ ATENÇÃO: Este endpoint está disponível apenas em ambientes de desenvolvimento/demo.
+    /// ⚠️ ATENÇÃO: Este endpoint está disponível apenas em Development.
     /// Use-o para obter um idToken válido sem precisar do frontend.
     /// 
     /// Exemplo de uso:
@@ -235,26 +238,35 @@ public class AuthController : ControllerBase
     /// </remarks>
     [HttpPost("firebase/login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(FirebaseLoginResponse), StatusCodes.Status200OK)]
+    [EnableRateLimiting("auth")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(typeof(FirebaseLoginPublicResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<FirebaseLoginResponse>> FirebaseLogin(
+    public async Task<ActionResult<FirebaseLoginPublicResponse>> FirebaseLogin(
         [FromBody] FirebaseLoginRequest request,
         [FromServices] FirebaseLoginUseCase useCase,
         [FromServices] IWebHostEnvironment env,
         CancellationToken cancellationToken)
     {
-        // Validar ambiente (apenas DEV/DEMO)
-        if (env.IsProduction())
+        // Validar ambiente (somente Development)
+        if (!env.IsDevelopment())
         {
-            return NotFound(); // Esconder endpoint em produção
+            return NotFound();
         }
 
         try
         {
             var result = await useCase.ExecuteAsync(request, cancellationToken);
-            return Ok(result);
+            return Ok(new FirebaseLoginPublicResponse
+            {
+                IdToken = result.IdToken,
+                ExpiresIn = result.ExpiresIn,
+                LocalId = result.LocalId,
+                Email = result.Email,
+                Registered = result.Registered
+            });
         }
         catch (FluentValidation.ValidationException ex)
         {

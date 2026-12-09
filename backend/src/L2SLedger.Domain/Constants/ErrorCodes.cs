@@ -75,6 +75,7 @@ public static class ErrorCodes
     public const string SYS_INTERNAL_ERROR = "SYS_INTERNAL_ERROR";
     public const string SYS_UNAVAILABLE = "SYS_UNAVAILABLE";
     public const string SYS_CONFIGURATION_ERROR = "SYS_CONFIGURATION_ERROR";
+    public const string SYS_RATE_LIMIT_EXCEEDED = "SYS_RATE_LIMIT_EXCEEDED";
 
     // AUDIT_ - Auditoria
     public const string AUDIT_EVENT_NOT_FOUND = "AUDIT_EVENT_NOT_FOUND";
@@ -92,4 +93,5 @@ public static class ErrorCodes
     public const string EXPORT_NOT_READY = "EXPORT_NOT_READY";
     public const string EXPORT_INVALID_STATE = "EXPORT_INVALID_STATE";
     public const string EXPORT_INVALID_PARAMETERS = "EXPORT_INVALID_PARAMETERS";
+    public const string EXPORT_LIMIT_EXCEEDED = "EXPORT_LIMIT_EXCEEDED";
 }

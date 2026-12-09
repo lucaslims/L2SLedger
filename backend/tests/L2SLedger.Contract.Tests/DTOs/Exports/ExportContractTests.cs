@@ -17,10 +17,10 @@ public class ExportContractTests
         var properties = typeof(ExportDto).GetProperties();
 
         // Assert
-        properties.Should().HaveCount(15);
+        properties.Should().HaveCount(14);
         properties.Select(p => p.Name).Should().Contain(new[]
         {
-            "Id", "ExportType", "Format", "Status", "FilePath",
+            "Id", "ExportType", "Format", "Status",
             "FileSizeBytes", "ParametersJson", "RequestedByUserId", "RequestedByUserName",
             "RequestedAt", "ProcessingStartedAt", "CompletedAt", "ErrorMessage",
             "RecordCount", "CreatedAt"
@@ -37,7 +37,6 @@ public class ExportContractTests
             ExportType = "Transactions",
             Format = "Csv",
             Status = "Completed",
-            FilePath = "exports/test.csv",
             FileSizeBytes = 1024,
             ParametersJson = "{}",
             RequestedByUserId = Guid.NewGuid(),
@@ -63,7 +62,6 @@ public class ExportContractTests
         json.Should().Contain("\"exportType\":");
         json.Should().Contain("\"format\":");
         json.Should().Contain("\"status\":");
-        json.Should().Contain("\"filePath\":");
         json.Should().Contain("\"requestedByUserId\":");
         json.Should().Contain("\"requestedByUserName\":");
     }

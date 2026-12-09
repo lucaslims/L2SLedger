@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Domain.Entities;
@@ -110,8 +111,8 @@ public class PdfExportService : IPdfExportService
             var cssClass = transaction.Type == TransactionType.Income ? "income" : "expense";
             html.AppendLine("<tr>");
             html.AppendLine($"<td>{transaction.TransactionDate:yyyy-MM-dd}</td>");
-            html.AppendLine($"<td>{transaction.Description}</td>");
-            html.AppendLine($"<td>{transaction.Category?.Name ?? ""}</td>");
+            html.AppendLine($"<td>{WebUtility.HtmlEncode(transaction.Description)}</td>");
+            html.AppendLine($"<td>{WebUtility.HtmlEncode(transaction.Category?.Name ?? "")}</td>");
             html.AppendLine($"<td class='{cssClass}'>R$ {transaction.Amount:N2}</td>");
             html.AppendLine($"<td>{transaction.Type}</td>");
             html.AppendLine("</tr>");

@@ -42,6 +42,15 @@ public interface IExportRepository
     Task<int> CountByFiltersAsync(Guid userId, int? status, int? format);
 
     /// <summary>
+    /// Adiciona a exportação somente se o usuário estiver abaixo do limite de exportações pendentes
+    /// ou em processamento. Contagem e inserção ocorrem na mesma transação, protegidas por lock por usuário.
+    /// </summary>
+    /// <param name="export">Exportação a ser adicionada.</param>
+    /// <param name="maxActive">Número máximo de exportações ativas por usuário.</param>
+    /// <returns>true quando a exportação foi adicionada; false quando o limite já foi atingido.</returns>
+    Task<bool> TryAddIfBelowActiveLimitAsync(Export export, int maxActive);
+
+    /// <summary>
     /// Obtém exportações pendentes para processamento.
     /// </summary>
     /// <param name="limit">Número máximo de exportações a serem obtidas.</param>
