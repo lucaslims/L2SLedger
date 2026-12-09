@@ -152,7 +152,7 @@ jobs:
       # Trivy SARIF upload disabled until Code Scanning is enabled in repository settings
       # To enable: Remove 'if: false' after enabling Advanced Security in Settings > Code security
       - name: Upload Trivy scan results
-        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v3
         if: false  # Disabled: Code Scanning not enabled (requires GitHub Advanced Security)
         with:
           sarif_file: trivy-backend.sarif
