@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
-    <PackageReference Include="FluentAssertions" Version="7.0.0" />
+    <PackageReference Include="FluentAssertions" Version="8.11.0" />
     <PackageReference Include="FsCheck.Xunit" Version="2.16.6" />
     <!-- FsCheck 2.16.6 pins FSharp.Core 4.2.3, which pulls System.Net.Requests -> System.Net.Http 4.1.0 (GHSA-7jgj-8wvc-jh57). FSharp.Core 5.0.2+ has no such dependency. -->
     <PackageReference Include="FSharp.Core" Version="9.0.300" />
