@@ -1,0 +1,31 @@
+{
+  "mcpServers": {    
+    "l2s-filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${L2SLEDGER_PROJECT_FOLDER}",
+        "${L2SLEDGER_PROJECT_FOLDER}/docs",
+        "${L2SLEDGER_PROJECT_FOLDER}/backend",
+        "${L2SLEDGER_PROJECT_FOLDER}/frontend"
+      ]
+    },
+    "l2s-postgres": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres",
+        "${L2SLEDGER_POSTGRES_URI}"
+      ],
+      "disabled": true
+    },
+    "l2s-memory": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ]
+    }
+  }
+}
