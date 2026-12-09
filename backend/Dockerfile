@@ -1,5 +1,5 @@
 # ── Stage 1: Build & Publish ────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 
 # Build-time metadata (injected by CI)
 ARG BUILD_VERSION=0.0.0-local
