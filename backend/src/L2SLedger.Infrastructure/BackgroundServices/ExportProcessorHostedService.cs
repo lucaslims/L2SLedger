@@ -14,6 +14,11 @@ namespace L2SLedger.Infrastructure.BackgroundServices;
 /// </summary>
 public class ExportProcessorHostedService : BackgroundService
 {
+    /// <summary>
+    /// Mensagem gravada em <c>ErrorMessage</c> quando o processamento falha. Não contém detalhes da exceção.
+    /// </summary>
+    public const string FailureMessage = "Falha ao processar a exportação";
+
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ExportProcessorHostedService> _logger;
     private readonly TimeSpan _processingInterval = TimeSpan.FromSeconds(10);
@@ -127,7 +132,8 @@ public class ExportProcessorHostedService : BackgroundService
         {
             _logger.LogError(ex, "Erro ao processar exportação {ExportId}", export.Id);
 
-            export.MarkAsFailed(ex.Message);
+            // A mensagem da exceção pode conter caminhos e detalhes internos; o detalhe fica só no log.
+            export.MarkAsFailed(FailureMessage);
             await exportRepository.UpdateAsync(export);
         }
     }

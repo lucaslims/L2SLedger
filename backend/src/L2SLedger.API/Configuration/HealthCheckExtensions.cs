@@ -85,8 +85,7 @@ public static class HealthCheckExtensions
                 name = entry.Key,
                 status = entry.Value.Status.ToString(),
                 duration = entry.Value.Duration.TotalMilliseconds,
-                description = entry.Value.Description,
-                exception = entry.Value.Exception?.Message,
+                description = OmitExceptionMessage(entry.Value),
                 data = entry.Value.Data
             })
         };
@@ -100,4 +99,14 @@ public static class HealthCheckExtensions
         await context.Response.WriteAsync(
             JsonSerializer.Serialize(response, options));
     }
+
+    /// <summary>
+    /// Quando um check lança exceção, o HealthCheckService copia a mensagem da exceção para a descrição.
+    /// Nesse caso a descrição é omitida, para não expor detalhes internos (Requirement 11.3).
+    /// Descrições definidas pelo próprio check são mantidas.
+    /// </summary>
+    private static string? OmitExceptionMessage(HealthReportEntry entry) =>
+        entry.Exception is not null && entry.Description == entry.Exception.Message
+            ? null
+            : entry.Description;
 }

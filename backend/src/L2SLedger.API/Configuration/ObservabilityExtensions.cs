@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using L2SLedger.API.Middleware;
 using Serilog;
 using Serilog.Events;
@@ -64,7 +65,7 @@ public static class ObservabilityExtensions
 
                 if (httpContext.User.Identity?.IsAuthenticated == true)
                 {
-                    var userId = httpContext.User.FindFirst("sub")?.Value;
+                    var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                     if (userId is not null)
                     {
                         diagnosticContext.Set("UserId", userId);

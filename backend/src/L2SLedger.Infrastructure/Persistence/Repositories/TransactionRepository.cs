@@ -55,6 +55,13 @@ public class TransactionRepository : ITransactionRepository
         DateTime? endDate = null,
         CancellationToken cancellationToken = default)
     {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "userId não pode ser Guid.Empty. Use GetAllByPeriodAsync para ler transações de todos os usuários.",
+                nameof(userId));
+        }
+
         var query = _context.Transactions
             .Include(t => t.Category)
             .Where(t => t.UserId == userId && !t.IsDeleted);
@@ -89,7 +96,7 @@ public class TransactionRepository : ITransactionRepository
         var transactions = await query
             .OrderByDescending(t => t.TransactionDate)
             .ThenByDescending(t => t.CreatedAt)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
@@ -216,6 +223,22 @@ public class TransactionRepository : ITransactionRepository
                 && t.TransactionDate <= endDateUtc)
             .OrderBy(t => t.TransactionDate)
             .ThenBy(t => t.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Transaction>> GetAllByPeriodAsync(
+        DateTime start,
+        DateTime end,
+        CancellationToken cancellationToken = default)
+    {
+        var startDateUtc = ToUtcDate(start);
+        var endDateUtc = ToUtcDate(end);
+
+        // Mesmo predicado de data e de exclusão lógica de GetByFiltersAsync, sem filtro de dono.
+        return await _context.Transactions
+            .Where(t => !t.IsDeleted
+                && t.TransactionDate >= startDateUtc
+                && t.TransactionDate <= endDateUtc)
             .ToListAsync(cancellationToken);
     }
 }

@@ -3,6 +3,7 @@ using L2SLedger.Application.Common.Logging;
 using L2SLedger.Application.DTOs.Exports;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Domain.Entities;
+using L2SLedger.Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace L2SLedger.Application.UseCases.Exports;
@@ -12,9 +13,15 @@ namespace L2SLedger.Application.UseCases.Exports;
 /// </summary>
 public class RequestExportUseCase
 {
+    /// <summary>
+    /// Limite padrão de exportações pendentes ou em processamento por usuário (chave Exports:MaxActivePerUser).
+    /// </summary>
+    public const int DefaultMaxActivePerUser = 3;
+
     private readonly IExportRepository _exportRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<RequestExportUseCase> _logger;
+    private readonly int _maxActivePerUser;
 
     /// <summary>
     /// Construtor do caso de uso.
@@ -22,14 +29,17 @@ public class RequestExportUseCase
     /// <param name="exportRepository">Repositório de exportações.</param>
     /// <param name="currentUserService">Serviço para obter o usuário atual.</param>
     /// <param name="logger">Logger para registrar informações.</param>
+    /// <param name="maxActivePerUser">Número máximo de exportações pendentes ou em processamento por usuário.</param>
     public RequestExportUseCase(
         IExportRepository exportRepository,
         ICurrentUserService currentUserService,
-        ILogger<RequestExportUseCase> logger)
+        ILogger<RequestExportUseCase> logger,
+        int maxActivePerUser)
     {
         _exportRepository = exportRepository;
         _currentUserService = currentUserService;
         _logger = logger;
+        _maxActivePerUser = maxActivePerUser;
     }
 
     /// <summary>
@@ -40,6 +50,12 @@ public class RequestExportUseCase
     public async Task<ExportDto> ExecuteAsync(RequestExportRequest request)
     {
         var userId = _currentUserService.GetUserId();
+
+        var activeCount = await _exportRepository.CountActiveByUserAsync(userId);
+        if (activeCount >= _maxActivePerUser)
+        {
+            throw new ExportLimitExceededException(_maxActivePerUser);
+        }
 
         // Serializar parâmetros
         var parametersJson = JsonSerializer.Serialize(new

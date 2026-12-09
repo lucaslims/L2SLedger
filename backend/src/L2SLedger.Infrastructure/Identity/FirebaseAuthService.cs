@@ -1,4 +1,3 @@
-using FirebaseAdmin.Auth;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Domain.Constants;
 using L2SLedger.Domain.Exceptions;
@@ -13,11 +12,18 @@ namespace L2SLedger.Infrastructure.Identity;
 public class FirebaseAuthService : IFirebaseAuthService
 {
     private readonly ILogger<FirebaseAuthService> _logger;
+    private readonly IFirebaseIdTokenVerifier _tokenVerifier;
     private readonly TimeSpan _tokenValidationTimeout = TimeSpan.FromSeconds(5);
 
-    public FirebaseAuthService(ILogger<FirebaseAuthService> logger)
+    /// <param name="logger">Logger do serviço.</param>
+    /// <param name="tokenVerifier">
+    /// Verificador de ID Tokens. Em produção, o registro em DI passa <see cref="FirebaseIdTokenVerifierAdapter"/>
+    /// sobre <c>FirebaseAuth.DefaultInstance</c>.
+    /// </param>
+    public FirebaseAuthService(ILogger<FirebaseAuthService> logger, IFirebaseIdTokenVerifier tokenVerifier)
     {
         _logger = logger;
+        _tokenVerifier = tokenVerifier;
     }
 
     public async Task<FirebaseUserData> ValidateTokenAsync(string idToken, CancellationToken cancellationToken = default)
@@ -30,14 +36,11 @@ public class FirebaseAuthService : IFirebaseAuthService
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(_tokenValidationTimeout);
 
-            // Validar token com Firebase Admin SDK
-            var firebaseAuth = FirebaseAuth.DefaultInstance
-                ?? throw new InvalidOperationException(
-                    "Firebase Admin SDK não foi inicializado. " +
-                    "Verifique se Firebase:CredentialPath está configurado e o arquivo de credenciais existe.");
-
-            var decodedToken = await firebaseAuth
-                .VerifyIdTokenAsync(idToken, cts.Token);
+            // checkRevoked: true consulta o usuário no Firebase e rejeita tokens emitidos antes
+            // de uma revogação. O adaptador traduz essa rejeição para FirebaseTokenRejectedException
+            // (IsRevoked = true), que o catch abaixo mapeia para AUTH_INVALID_TOKEN.
+            var decodedToken = await _tokenVerifier
+                .VerifyIdTokenAsync(idToken, checkRevoked: true, cts.Token);
 
             _logger.LogInformation("Token Firebase validado com sucesso para UID {Uid}", decodedToken.Uid);
 
@@ -72,8 +75,9 @@ public class FirebaseAuthService : IFirebaseAuthService
                 EmailVerified = emailVerified
             };
         }
-        catch (FirebaseAuthException ex)
+        catch (FirebaseTokenRejectedException ex)
         {
+            // Revogado (IsRevoked) e inválido ou expirado recebem o mesmo código AUTH_INVALID_TOKEN.
             _logger.LogWarning(ex, "Token Firebase inválido: {Reason}", ex.Message);
 
             throw new AuthenticationException(

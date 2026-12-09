@@ -47,9 +47,9 @@ public interface IAuditService
     Task LogLogoutAsync(Guid userId, string email, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Registra uma tentativa de login falha.
+    /// Registra uma tentativa de login falha. O e-mail é nulo quando o token não permite identificar o usuário.
     /// </summary>
-    Task LogLoginFailedAsync(string email, string? ipAddress, string reason, CancellationToken cancellationToken = default);
+    Task LogLoginFailedAsync(string? email, string? ipAddress, string reason, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Registra um acesso negado (403).

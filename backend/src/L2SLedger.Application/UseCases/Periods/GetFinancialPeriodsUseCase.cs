@@ -1,4 +1,5 @@
 using AutoMapper;
+using FluentValidation;
 using L2SLedger.Application.DTOs.Periods;
 using L2SLedger.Application.Interfaces;
 using L2SLedger.Domain.Entities;
@@ -12,13 +13,16 @@ namespace L2SLedger.Application.UseCases.Periods;
 public class GetFinancialPeriodsUseCase
 {
     private readonly IFinancialPeriodRepository _periodRepository;
+    private readonly IValidator<GetPeriodsRequest> _validator;
     private readonly IMapper _mapper;
 
     public GetFinancialPeriodsUseCase(
         IFinancialPeriodRepository periodRepository,
+        IValidator<GetPeriodsRequest> validator,
         IMapper mapper)
     {
         _periodRepository = periodRepository;
+        _validator = validator;
         _mapper = mapper;
     }
 
@@ -29,10 +33,18 @@ public class GetFinancialPeriodsUseCase
     /// <param name="request">A requisição contendo parâmetros de filtro e paginação.</param>
     /// <param name="cancellationToken">Token de cancelamento.</param>
     /// <returns>Uma resposta paginada contendo os períodos financeiros.</returns>
+    /// <exception cref="ValidationException">Quando Page ou PageSize estão fora dos limites.</exception>
     public async Task<GetPeriodsResponse> ExecuteAsync(
         GetPeriodsRequest request,
         CancellationToken cancellationToken = default)
     {
+        // 0. Validate pagination parameters
+        var validationResult = await _validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
         // 1. Convert Status string to enum if provided
         PeriodStatus? status = null;
         if (!string.IsNullOrEmpty(request.Status))

@@ -84,7 +84,7 @@ public class FinancialPeriodRepository : IFinancialPeriodRepository
         var periods = await query
             .OrderByDescending(p => p.Year)
             .ThenByDescending(p => p.Month)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

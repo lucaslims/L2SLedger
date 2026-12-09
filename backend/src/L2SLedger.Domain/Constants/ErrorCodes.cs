@@ -92,4 +92,5 @@ public static class ErrorCodes
     public const string EXPORT_NOT_READY = "EXPORT_NOT_READY";
     public const string EXPORT_INVALID_STATE = "EXPORT_INVALID_STATE";
     public const string EXPORT_INVALID_PARAMETERS = "EXPORT_INVALID_PARAMETERS";
+    public const string EXPORT_LIMIT_EXCEEDED = "EXPORT_LIMIT_EXCEEDED";
 }

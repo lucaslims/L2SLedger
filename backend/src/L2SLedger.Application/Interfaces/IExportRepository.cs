@@ -42,6 +42,13 @@ public interface IExportRepository
     Task<int> CountByFiltersAsync(Guid userId, int? status, int? format);
 
     /// <summary>
+    /// Conta as exportações do usuário com status Pending ou Processing.
+    /// </summary>
+    /// <param name="userId">ID do usuário que solicitou as exportações.</param>
+    /// <returns>Número de exportações pendentes ou em processamento.</returns>
+    Task<int> CountActiveByUserAsync(Guid userId);
+
+    /// <summary>
     /// Obtém exportações pendentes para processamento.
     /// </summary>
     /// <param name="limit">Número máximo de exportações a serem obtidas.</param>

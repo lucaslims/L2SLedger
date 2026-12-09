@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using L2SLedger.API.Contracts;
+using L2SLedger.API.Security;
 using L2SLedger.Application.Common.Logging;
 using L2SLedger.Application.DTOs.Auth;
 using L2SLedger.Application.Interfaces;
@@ -156,6 +157,7 @@ public class AuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Refresh(
         [FromServices] IFirebaseAuthService firebaseAuthService,
+        [FromServices] RefreshSessionUseCase refreshSessionUseCase,
         CancellationToken cancellationToken)
     {
         // Extrair Bearer token do header Authorization
@@ -174,32 +176,30 @@ public class AuthController : ControllerBase
             // Validar token Firebase (ADR-002)
             var firebaseUser = await firebaseAuthService.ValidateTokenAsync(firebaseIdToken, cancellationToken);
 
-            // Recuperar claims atuais do cookie existente (se válido) ou montar mínimas
-            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var emailClaim = User.FindFirst(ClaimTypes.Email)?.Value ?? firebaseUser.Email;
-            var nameClaim = User.FindFirst(ClaimTypes.Name)?.Value ?? firebaseUser.DisplayName ?? firebaseUser.Email;
-            var roleClaims = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-
-            // Se não há sessão backend válida, não é possível renovar sem re-login
-            if (string.IsNullOrWhiteSpace(userIdClaim))
+            // Sem cookie válido não há sessão backend para renovar: é preciso novo login
+            if (!SessionPrincipalEvaluator.TryGetUserId(User, out var cookieUserId))
             {
                 return Unauthorized(ErrorResponse.Create(
                     ErrorCodes.AUTH_INVALID_TOKEN,
                     "Sessão expirada. Realize login novamente."));
             }
 
-            // Reemitir cookie com TTL renovado (ADR-045)
+            // Carrega o dono do cookie e confere Firebase UID e status (Requirement 2.2 e 2.3)
+            var user = await refreshSessionUseCase.ExecuteAsync(firebaseUser.Uid, cookieUserId, cancellationToken);
+
+            // Reemitir cookie com claims vindas do banco, não do cookie anterior (Requirement 2.4)
             var claims = new List<Claim>
             {
-                new(ClaimTypes.NameIdentifier, userIdClaim),
-                new(ClaimTypes.Email, emailClaim),
-                new(ClaimTypes.Name, nameClaim)
+                new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new(ClaimTypes.Email, user.Email),
+                new(ClaimTypes.Name, user.DisplayName)
             };
-            claims.AddRange(roleClaims.Select(r => new Claim(ClaimTypes.Role, r)));
+            claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
 
+            // TTL renovado (ADR-045)
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 principal,
@@ -211,7 +211,7 @@ public class AuthController : ControllerBase
 
             _logger.LogInformation(
                 "Sessão renovada (refresh) para usuário {UserId}",
-                LogSanitizer.Sanitize(userIdClaim));
+                user.Id);
 
             return Ok();
         }

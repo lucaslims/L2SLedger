@@ -32,6 +32,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             AuthorizationException authzEx => (HttpStatusCode.Forbidden, authzEx.Code, authzEx.Message),
             AuthenticationException authEx => (HttpStatusCode.Unauthorized, authEx.Code, authEx.Message),
             BusinessRuleException businessEx => (HttpStatusCode.BadRequest, businessEx.Code, businessEx.Message),
+            ExportLimitExceededException limitEx => (HttpStatusCode.TooManyRequests, limitEx.Code, limitEx.Message),
             FluentValidation.ValidationException validationEx => (
                 HttpStatusCode.BadRequest,
                 ErrorCodes.VAL_VALIDATION_FAILED,

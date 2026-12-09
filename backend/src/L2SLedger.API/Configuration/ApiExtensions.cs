@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using L2SLedger.API.Middleware;
+using L2SLedger.API.Security;
 
 namespace L2SLedger.API.Configuration;
 
@@ -16,13 +17,12 @@ public static class ApiExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        var allowedOrigins = CorsOriginsProvider.Get(configuration).ToArray();
+
         services.AddCors(options =>
         {
             options.AddPolicy("AllowFrontend", policy =>
             {
-                var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                    ?? new[] { "http://localhost:3000" };
-
                 policy.WithOrigins(allowedOrigins)
                     .AllowAnyMethod()
                     .AllowAnyHeader()
@@ -61,6 +61,9 @@ public static class ApiExtensions
     /// </summary>
     public static WebApplication UseApiConfiguration(this WebApplication app)
     {
+        // Cabeçalhos encaminhados devem vir antes de qualquer middleware que leia IP, esquema ou host
+        app.UseForwardedHeaders();
+
         // Exception handler deve vir primeiro
         app.UseExceptionHandler();
 
@@ -90,23 +93,16 @@ public static class ApiExtensions
             }
             else if (response.StatusCode == 403)
             {
-                response.ContentType = "application/json";
-                await response.WriteAsJsonAsync(new
-                {
-                    error = new
-                    {
-                        code = "AUTH_FORBIDDEN",
-                        message = "Acesso negado",
-                        timestamp = DateTime.UtcNow,
-                        traceId = context.HttpContext.TraceIdentifier
-                    }
-                });
+                await AuthForbiddenResponse.WriteAsync(context.HttpContext);
             }
         });
 
         // HTTPS é terminado pelo proxy reverso (Caddy) — não usar HttpsRedirection no container
         // Configurar CORS
         app.UseCors("AllowFrontend");
+
+        // Origin_Guard depois do CORS e antes da autenticação: bloqueia CSRF por origem cruzada (Requirement 14)
+        app.UseMiddleware<OriginGuardMiddleware>();
 
         // Usar autenticação nativa do ASP.NET Core (ADR-002, ADR-004)
         app.UseAuthentication();

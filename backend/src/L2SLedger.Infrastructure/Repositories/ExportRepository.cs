@@ -64,7 +64,7 @@ public class ExportRepository : IExportRepository
 
         return await query
             .OrderByDescending(e => e.RequestedAt)
-            .Skip((page - 1) * pageSize)
+            .Skip(Pagination.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync();
     }
@@ -90,6 +90,13 @@ public class ExportRepository : IExportRepository
         }
 
         return await query.CountAsync();
+    }
+
+    public async Task<int> CountActiveByUserAsync(Guid userId)
+    {
+        return await _context.Exports
+            .CountAsync(e => e.RequestedByUserId == userId
+                && (e.Status == ExportStatus.Pending || e.Status == ExportStatus.Processing));
     }
 
     public async Task<List<Export>> GetPendingAsync(int limit)

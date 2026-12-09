@@ -58,6 +58,9 @@ try
     // Configurar CORS (ADR-018)
     builder.Services.AddCorsConfiguration(builder.Configuration);
 
+    // Configurar cabeçalhos encaminhados aceitos somente da rede do Caddy (Requirement 3)
+    builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
+
     // Configurar rate limiting para rotas sensíveis de autenticação
     builder.Services.AddRateLimiter(options =>
     {
@@ -76,6 +79,9 @@ try
                     AutoReplenishment = true
                 });
         });
+
+        // Política de exportações por usuário (Requirement 12.5)
+        options.AddExportsPolicy();
     });
 
     var app = builder.Build();
