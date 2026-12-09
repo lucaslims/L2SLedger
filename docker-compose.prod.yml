@@ -25,9 +25,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT:-5432};Database=l2sledger;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      - JWT__Secret=${JWT_SECRET}
-      - JWT__Issuer=${JWT_ISSUER}
-      - JWT__Audience=${JWT_AUDIENCE}
+      - AllowedHosts=${ALLOWED_HOSTS:?defina ALLOWED_HOSTS}
       - Firebase__WebAPIKey=${FIREBASE_WEB_API_KEY}
       - Firebase__CredentialPath=/secrets/firebase-credential.json
       - Cors__AllowedOrigins=${CORS_ALLOWED_ORIGINS}
@@ -64,7 +62,6 @@ services:
       - VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}
       - VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}
       - VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
-      - VITE_ENABLE_DEVTOOLS=false
       - NODE_ENV=production
     expose:
       - "3000"
