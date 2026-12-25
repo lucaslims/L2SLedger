@@ -25,7 +25,7 @@ RUN dotnet publish -c Release -o /app/publish --no-restore \
     /p:InformationalVersion="${BUILD_VERSION}+${BUILD_SHA}"
 
 # ── Stage 2: Runtime ───────────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/aspnet:9.0-alpine AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS runtime
 
 # OCI image metadata
 LABEL org.opencontainers.image.title="L2SLedger API" \
